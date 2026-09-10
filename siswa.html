@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portofolio PKL</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body class="student-page">
+  <div class="student-shell">
+    <header class="student-header">
+      <div>
+        <span class="eyebrow">Portofolio PKL</span>
+        <h1>Dokumentasi Kegiatan Siswa</h1>
+      </div>
+      <button type="button" class="btn btn-secondary" id="btnLogout">Keluar</button>
+    </header>
+
+    <main class="student-main">
+      <section class="student-card">
+        <div class="student-profile">
+          <div class="profile-item">
+            <span class="label">Nama</span>
+            <strong id="studentNama">-</strong>
+          </div>
+          <div class="profile-item">
+            <span class="label">NIS</span>
+            <strong id="studentNis">-</strong>
+          </div>
+          <div class="profile-item">
+            <span class="label">Kelas</span>
+            <strong id="studentKelas">-</strong>
+          </div>
+          <div class="profile-item">
+            <span class="label">Tempat PKL</span>
+            <strong id="studentTempat">-</strong>
+          </div>
+        </div>
+
+        <form id="portfolioForm" class="portfolio-form">
+          <div class="cv-input-section">
+            <div class="section-title-wrap">
+              <h2>Data CV Siswa</h2>
+            </div>
+
+            <div class="cv-extra-fields">
+              <div class="field-group full">
+                <label for="profilePhoto">Foto Profil</label>
+                <input type="file" id="profilePhoto" accept="image/*">
+              </div>
+
+              <div class="field-group">
+                <label for="tempatTanggalLahir">Tempat / Tanggal Lahir</label>
+                <input type="text" id="tempatTanggalLahir" placeholder="Banyuwangi / 23-03-2003">
+              </div>
+
+              <div class="field-group">
+                <label for="jenisKelamin">Jenis Kelamin</label>
+                <input type="text" id="jenisKelamin" placeholder="Laki-laki">
+              </div>
+
+              <div class="field-group">
+                <label for="agama">Agama</label>
+                <input type="text" id="agama" placeholder="Islam">
+              </div>
+
+              <div class="field-group">
+                <label for="statusPerkawinan">Status Perkawinan</label>
+                <input type="text" id="statusPerkawinan" placeholder="Belum Kawin">
+              </div>
+
+              <div class="field-group">
+                <label for="alamat">Alamat</label>
+                <input type="text" id="alamat" placeholder="Jalan Pahlawan No. 1, Banyuwangi">
+              </div>
+
+              <div class="field-group">
+                <label for="kota">Kota</label>
+                <input type="text" id="kota" placeholder="Banyuwangi">
+              </div>
+
+              <div class="field-group">
+                <label for="negara">Negara</label>
+                <input type="text" id="negara" placeholder="Indonesia">
+              </div>
+
+              <div class="field-group">
+                <label for="noHp">Nomor HP</label>
+                <input type="text" id="noHp" placeholder="081234567890">
+              </div>
+
+              <div class="field-group">
+                <label for="email">Email</label>
+                <input type="email" id="email" placeholder="nama@email.com">
+              </div>
+
+              <div class="field-group">
+                <label for="kewarganegaraan">Kewarganegaraan</label>
+                <input type="text" id="kewarganegaraan" placeholder="Indonesia">
+              </div>
+
+              <div class="field-group">
+                <label for="hobi">Hobi</label>
+                <input type="text" id="hobi" placeholder="Elektronika, Programming, ...">
+              </div>
+
+              <div class="field-group full">
+                <label for="tentangSaya">Tentang Saya</label>
+                <textarea id="tentangSaya" rows="4" placeholder="Tuliskan deskripsi singkat tentang diri Anda..."></textarea>
+              </div>
+
+              <div class="field-group full">
+                <label for="riwayatPendidikan">Riwayat Pendidikan</label>
+                <textarea id="riwayatPendidikan" rows="4" placeholder="SMK ..."></textarea>
+              </div>
+
+              <div class="field-group full">
+                <label for="pengalamanOrganisasi">Pengalaman Organisasi</label>
+                <textarea id="pengalamanOrganisasi" rows="4" placeholder="OSIS / organisasi lain..."></textarea>
+              </div>
+
+              <div class="field-group full">
+                <label for="pengalamanKerja">Pengalaman Kerja</label>
+                <textarea id="pengalamanKerja" rows="5" placeholder="Magang / kerja praktek..."></textarea>
+              </div>
+
+              <div class="field-group full">
+                <label for="keahlian">Keahlian</label>
+                <textarea id="keahlian" rows="3" placeholder="Teknik Perawatan Mesin, ..."></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-title-wrap">
+            <h2>Dokumentasi Kegiatan (8 Foto & Deskripsi)</h2>
+          </div>
+
+          <div id="photoInputs" class="photo-grid-inputs"></div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Simpan Portofolio</button>
+            <button type="button" class="btn btn-secondary" id="btnPreviewPdf">Preview PDF</button>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+    <div class="pdf-page">
+      <h2 class="pdf-title">PORTOFOLIO KEGIATAN PKL</h2>
+      <p class="pdf-subtitle">SMKN 1 GLAGAH - TEKNIK ELEKTRONIKA (Lanjutan)</p>
+      <div class="photo-grid" id="gridPage2"></div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/siswa.js"></script>
+</body>
+</html>

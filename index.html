@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <meta
+        name="description"
+        content="Sistem Portofolio PKL Siswa"
+    >
+
+    <meta
+        name="theme-color"
+        content="#2563eb"
+    >
+
+    <title>Portofolio PKL</title>
+
+
+    <!-- ==================================================
+         CSS
+    =================================================== -->
+
+    <link
+        rel="stylesheet"
+        href="css/style.css"
+    >
+
+    <link
+        rel="stylesheet"
+        href="css/login.css"
+    >
+
+
+    <!-- ==================================================
+         FAVICON
+    =================================================== -->
+
+    <link
+        rel="icon"
+        type="image/png"
+        href="assets/logo.png"
+    >
+
+
+    <!-- ==================================================
+         FONT
+    =================================================== -->
+
+    <link
+        rel="preconnect"
+        href="https://fonts.googleapis.com"
+    >
+
+    <link
+        rel="preconnect"
+        href="https://fonts.gstatic.com"
+        crossorigin
+    >
+
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet"
+    >
+
+
+    <!-- ==================================================
+         ICON
+    =================================================== -->
+
+    <link
+        rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+    >
+
+</head>
+
+
+<body>
+
+
+    <!-- ==================================================
+         APP CONTAINER
+    =================================================== -->
+
+    <div class="app-container">
+
+
+        <!-- ==================================================
+             HEADER / BRAND
+        =================================================== -->
+
+        <header class="login-header">
+
+            <div class="brand">
+
+
+                <div class="brand-logo">
+
+                    <img
+                        src="assets/logo.png"
+                        alt="Logo Sekolah"
+                        id="schoolLogo"
+                    >
+
+                </div>
+
+
+                <div class="brand-text">
+
+                    <h1>
+                        PORTOFOLIO PKL
+                    </h1>
+
+                    <p>
+                        Sistem Dokumentasi Praktik Kerja Lapangan
+                    </p>
+
+                </div>
+
+            </div>
+
+        </header>
+
+
+        <!-- ==================================================
+             MAIN
+        =================================================== -->
+
+        <main class="login-main">
+
+
+            <!-- ==================================================
+                 LOGIN CARD
+            =================================================== -->
+
+            <section
+                class="login-card"
+                id="loginCard"
+            >
+
+
+                <!-- ==================================================
+                     WELCOME
+                =================================================== -->
+
+                <div class="login-welcome">
+
+                    <div class="welcome-icon">
+
+                        <i class="fa-solid fa-book-open"></i>
+
+                    </div>
+
+
+                    <h2>
+                        Selamat Datang
+                    </h2>
+
+
+                    <p>
+                        Silakan pilih jenis pengguna untuk masuk
+                        ke sistem Portofolio PKL.
+                    </p>
+
+                </div>
+
+
+                <!-- ==================================================
+                     ROLE SELECTOR
+                =================================================== -->
+
+                <div
+                    class="role-selector"
+                    id="roleSelector"
+                >
+
+
+                    <button
+                        type="button"
+                        class="role-button active"
+                        id="btnRoleSiswa"
+                        data-role="siswa"
+                    >
+
+                        <span class="role-icon">
+
+                            <i class="fa-solid fa-user-graduate"></i>
+
+                        </span>
+
+                        <span class="role-content">
+
+                            <strong>
+                                Siswa
+                            </strong>
+
+                            <small>
+                                Masuk menggunakan NIS
+                            </small>
+
+                        </span>
+
+                    </button>
+
+
+                    <button
+                        type="button"
+                        class="role-button"
+                        id="btnRoleGuru"
+                        data-role="guru"
+                    >
+
+                        <span class="role-icon">
+
+                            <i class="fa-solid fa-user-tie"></i>
+
+                        </span>
+
+                        <span class="role-content">
+
+                            <strong>
+                                Guru / Admin
+                            </strong>
+
+                            <small>
+                                Masuk menggunakan akun
+                            </small>
+
+                        </span>
+
+                    </button>
+
+
+                </div>
+
+
+                <!-- ==================================================
+                     LOGIN SISWA
+                =================================================== -->
+
+                <form
+                    id="formLoginSiswa"
+                    class="login-form active"
+                    autocomplete="off"
+                >
+
+
+                    <div class="form-title">
+
+                        <h3>
+                            Login Siswa
+                        </h3>
+
+                        <p>
+                            Masukkan NIS Anda untuk melanjutkan.
+                        </p>
+
+                    </div>
+
+
+                    <!-- NIS -->
+
+                    <div class="form-group">
+
+                        <label
+                            for="nis"
+                        >
+
+                            <i class="fa-solid fa-id-card"></i>
+
+                            NIS
+
+                        </label>
+
+
+                        <div class="input-wrapper">
+
+                            <i class="fa-solid fa-user input-icon"></i>
+
+                            <input
+                                type="text"
+                                id="nis"
+                                name="nis"
+                                placeholder="Masukkan NIS"
+                                inputmode="numeric"
+                                autocomplete="off"
+                                maxlength="20"
+                                required
+                            >
+
+                            <button
+                                type="button"
+                                class="input-clear"
+                                id="clearNis"
+                                title="Hapus"
+                                aria-label="Hapus NIS"
+                            >
+
+                                <i class="fa-solid fa-xmark"></i>
+
+                            </button>
+
+                        </div>
+
+                    </div>
+
+
+                    <!-- REMEMBER -->
+
+                    <div class="form-options">
+
+                        <label class="checkbox-label">
+
+                            <input
+                                type="checkbox"
+                                id="rememberNis"
+                            >
+
+                            <span class="checkbox-custom"></span>
+
+                            <span>
+                                Ingat NIS
+                            </span>
+
+                        </label>
+
+                    </div>
+
+
+                    <!-- BUTTON -->
+
+                    <button
+                        type="submit"
+                        class="btn btn-primary btn-login"
+                        id="btnLoginSiswa"
+                    >
+
+                        <span class="button-icon">
+
+                            <i class="fa-solid fa-right-to-bracket"></i>
+
+                        </span>
+
+                        <span class="button-text">
+                            Masuk sebagai Siswa
+                        </span>
+
+                        <span
+                            class="button-loading"
+                            hidden
+                        >
+
+                            <i class="fa-solid fa-spinner fa-spin"></i>
+
+                            Memeriksa...
+
+                        </span>
+
+                    </button>
+
+
+                </form>
+
+
+                <!-- ==================================================
+                     LOGIN GURU / ADMIN
+                =================================================== -->
+
+                <form
+                    id="formLoginGuru"
+                    class="login-form"
+                    autocomplete="off"
+                    hidden
+                >
+
+
+                    <div class="form-title">
+
+                        <h3>
+                            Login Guru / Admin
+                        </h3>
+
+                        <p>
+                            Gunakan akun yang telah terdaftar.
+                        </p>
+
+                    </div>
+
+
+                    <!-- USERNAME -->
+
+                    <div class="form-group">
+
+                        <label
+                            for="username"
+                        >
+
+                            <i class="fa-solid fa-user"></i>
+
+                            Username
+
+                        </label>
+
+
+                        <div class="input-wrapper">
+
+                            <i class="fa-solid fa-user input-icon"></i>
+
+                            <input
+                                type="text"
+                                id="username"
+                                name="username"
+                                placeholder="Masukkan username"
+                                autocomplete="username"
+                                maxlength="50"
+                                required
+                            >
+
+                        </div>
+
+                    </div>
+
+
+                    <!-- PASSWORD -->
+
+                    <div class="form-group">
+
+                        <label
+                            for="password"
+                        >
+
+                            <i class="fa-solid fa-lock"></i>
+
+                            Password
+
+                        </label>
+
+
+                        <div class="input-wrapper">
+
+                            <i class="fa-solid fa-lock input-icon"></i>
+
+                            <input
+                                type="password"
+                                id="password"
+                                name="password"
+                                placeholder="Masukkan password"
+                                autocomplete="current-password"
+                                maxlength="100"
+                                required
+                            >
+
+
+                            <button
+                                type="button"
+                                class="password-toggle"
+                                id="togglePassword"
+                                title="Tampilkan password"
+                                aria-label="Tampilkan password"
+                            >
+
+                                <i
+                                    class="fa-solid fa-eye"
+                                ></i>
+
+                            </button>
+
+                        </div>
+
+                    </div>
+
+
+                    <!-- REMEMBER -->
+
+                    <div class="form-options">
+
+                        <label class="checkbox-label">
+
+                            <input
+                                type="checkbox"
+                                id="rememberGuru"
+                            >
+
+                            <span class="checkbox-custom"></span>
+
+                            <span>
+                                Ingat username
+                            </span>
+
+                        </label>
+
+                    </div>
+
+
+                    <!-- BUTTON -->
+
+                    <button
+                        type="submit"
+                        class="btn btn-primary btn-login"
+                        id="btnLoginGuru"
+                    >
+
+                        <span class="button-icon">
+
+                            <i class="fa-solid fa-right-to-bracket"></i>
+
+                        </span>
+
+                        <span class="button-text">
+                            Masuk ke Dashboard
+                        </span>
+
+                        <span
+                            class="button-loading"
+                            hidden
+                        >
+
+                            <i class="fa-solid fa-spinner fa-spin"></i>
+
+                            Memeriksa...
+
+                        </span>
+
+                    </button>
+
+
+                </form>
+
+
+                <!-- ==================================================
+                     MESSAGE
+                =================================================== -->
+
+                <div
+                    id="loginMessage"
+                    class="login-message"
+                    role="alert"
+                    aria-live="polite"
+                    hidden
+                >
+
+                    <div class="message-icon">
+
+                        <i class="fa-solid fa-circle-info"></i>
+
+                    </div>
+
+                    <div class="message-text">
+
+                        <strong id="messageTitle">
+                            Informasi
+                        </strong>
+
+                        <span id="messageContent">
+                            -
+                        </span>
+
+                    </div>
+
+
+                    <button
+                        type="button"
+                        id="closeMessage"
+                        class="message-close"
+                        aria-label="Tutup pesan"
+                    >
+
+                        <i class="fa-solid fa-xmark"></i>
+
+                    </button>
+
+                </div>
+
+
+            </section>
+
+
+            <!-- ==================================================
+                 STUDENT CONFIRMATION
+            =================================================== -->
+
+            <section
+                class="student-confirmation"
+                id="studentConfirmation"
+                hidden
+            >
+
+
+                <div class="confirmation-header">
+
+
+                    <div class="confirmation-success">
+
+                        <i class="fa-solid fa-circle-check"></i>
+
+                    </div>
+
+
+                    <h2>
+                        Data Siswa Ditemukan
+                    </h2>
+
+
+                    <p>
+                        Pastikan data berikut sudah benar.
+                    </p>
+
+                </div>
+
+
+                <!-- STUDENT DATA -->
+
+                <div class="student-data-card">
+
+
+                    <div class="student-data-item">
+
+                        <span class="data-label">
+                            NIS
+                        </span>
+
+                        <strong
+                            id="studentNis"
+                            class="data-value"
+                        >
+                            -
+                        </strong>
+
+                    </div>
+
+
+                    <div class="student-data-item">
+
+                        <span class="data-label">
+                            Nama
+                        </span>
+
+                        <strong
+                            id="studentNama"
+                            class="data-value"
+                        >
+                            -
+                        </strong>
+
+                    </div>
+
+
+                    <div class="student-data-item">
+
+                        <span class="data-label">
+                            Kelas
+                        </span>
+
+                        <strong
+                            id="studentKelas"
+                            class="data-value"
+                        >
+                            -
+                        </strong>
+
+                    </div>
+
+
+                    <div class="student-data-item">
+
+                        <span class="data-label">
+                            Jurusan
+                        </span>
+
+                        <strong
+                            id="studentJurusan"
+                            class="data-value"
+                        >
+                            -
+                        </strong>
+
+                    </div>
+
+
+                    <div class="student-data-item">
+
+                        <span class="data-label">
+                            Tempat PKL
+                        </span>
+
+                        <strong
+                            id="studentTempatPKL"
+                            class="data-value"
+                        >
+                            -
+                        </strong>
+
+                    </div>
+
+
+                    <div class="student-data-item">
+
+                        <span class="data-label">
+                            Tahun
+                        </span>
+
+                        <strong
+                            id="studentTahun"
+                            class="data-value"
+                        >
+                            -
+                        </strong>
+
+                    </div>
+
+
+                </div>
+
+
+                <!-- CONFIRMATION -->
+
+                <div class="confirmation-note">
+
+                    <i class="fa-solid fa-circle-info"></i>
+
+                    <p>
+                        Jika data sudah benar, lanjutkan untuk
+                        mengisi dokumentasi kegiatan PKL.
+                    </p>
+
+                </div>
+
+
+                <!-- BUTTONS -->
+
+                <div class="confirmation-actions">
+
+
+                    <button
+                        type="button"
+                        class="btn btn-secondary"
+                        id="btnBackLogin"
+                    >
+
+                        <i class="fa-solid fa-arrow-left"></i>
+
+                        Kembali
+
+                    </button>
+
+
+                    <button
+                        type="button"
+                        class="btn btn-primary"
+                        id="btnContinueSiswa"
+                    >
+
+                        Lanjutkan
+
+                        <i class="fa-solid fa-arrow-right"></i>
+
+                    </button>
+
+
+                </div>
+
+
+            </section>
+
+
+        </main>
+
+
+        <!-- ==================================================
+             FOOTER
+        =================================================== -->
+
+        <footer class="login-footer">
+
+            <div class="footer-content">
+
+                <span>
+                    &copy;
+                    <span id="currentYear"></span>
+                    Portofolio PKL
+                </span>
+
+                <span class="footer-separator">
+                    •
+                </span>
+
+                <span>
+                    Sistem Dokumentasi PKL
+                </span>
+
+            </div>
+
+        </footer>
+
+
+    </div>
+
+
+    <!-- ==================================================
+         GLOBAL LOADING
+    =================================================== -->
+
+    <div
+        class="global-loading"
+        id="globalLoading"
+        hidden
+    >
+
+        <div class="loading-box">
+
+            <div class="loading-spinner">
+
+                <i class="fa-solid fa-spinner fa-spin"></i>
+
+            </div>
+
+            <strong id="loadingText">
+                Memproses...
+            </strong>
+
+            <span>
+                Mohon tunggu sebentar
+            </span>
+
+        </div>
+
+    </div>
+
+
+    <!-- ==================================================
+         JAVASCRIPT
+    =================================================== -->
+
+    <script
+        src="js/api.js"
+    ></script>
+
+    <script
+        src="js/auth.js"
+    ></script>
+
+    <script
+        src="js/login.js"
+    ></script>
+
+
+    <!-- ==================================================
+         BASIC PAGE SCRIPT
+    =================================================== -->
+
+    <script>
+
+        document.addEventListener(
+            "DOMContentLoaded",
+            function () {
+
+                /*
+                 * Tahun footer
+                 */
+                const yearElement =
+                    document.getElementById(
+                        "currentYear"
+                    );
+
+                if (yearElement) {
+
+                    yearElement.textContent =
+                        new Date().getFullYear();
+
+                }
+
+
+                /*
+                 * Role selector
+                 */
+                const btnRoleSiswa =
+                    document.getElementById(
+                        "btnRoleSiswa"
+                    );
+
+                const btnRoleGuru =
+                    document.getElementById(
+                        "btnRoleGuru"
+                    );
+
+                const formLoginSiswa =
+                    document.getElementById(
+                        "formLoginSiswa"
+                    );
+
+                const formLoginGuru =
+                    document.getElementById(
+                        "formLoginGuru"
+                    );
+
+
+                function showRole(role) {
+
+                    if (role === "siswa") {
+
+                        btnRoleSiswa.classList.add(
+                            "active"
+                        );
+
+                        btnRoleGuru.classList.remove(
+                            "active"
+                        );
+
+
+                        formLoginSiswa.hidden = false;
+
+                        formLoginGuru.hidden = true;
+
+                        formLoginSiswa.classList.add(
+                            "active"
+                        );
+
+                        formLoginGuru.classList.remove(
+                            "active"
+                        );
+
+
+                        setTimeout(
+                            function () {
+
+                                const nis =
+                                    document.getElementById(
+                                        "nis"
+                                    );
+
+                                if (nis) {
+                                    nis.focus();
+                                }
+
+                            },
+                            100
+                        );
+
+                    }
+
+
+                    if (role === "guru") {
+
+                        btnRoleGuru.classList.add(
+                            "active"
+                        );
+
+                        btnRoleSiswa.classList.remove(
+                            "active"
+                        );
+
+
+                        formLoginGuru.hidden = false;
+
+                        formLoginSiswa.hidden = true;
+
+                        formLoginGuru.classList.add(
+                            "active"
+                        );
+
+                        formLoginSiswa.classList.remove(
+                            "active"
+                        );
+
+
+                        setTimeout(
+                            function () {
+
+                                const username =
+                                    document.getElementById(
+                                        "username"
+                                    );
+
+                                if (username) {
+                                    username.focus();
+                                }
+
+                            },
+                            100
+                        );
+
+                    }
+
+                }
+
+
+                if (btnRoleSiswa) {
+
+                    btnRoleSiswa.addEventListener(
+                        "click",
+                        function () {
+
+                            showRole("siswa");
+
+                        }
+                    );
+
+                }
+
+
+                if (btnRoleGuru) {
+
+                    btnRoleGuru.addEventListener(
+                        "click",
+                        function () {
+
+                            showRole("guru");
+
+                        }
+                    );
+
+                }
+
+
+                /*
+                 * Tampilkan / sembunyikan password
+                 */
+
+                const togglePassword =
+                    document.getElementById(
+                        "togglePassword"
+                    );
+
+                const password =
+                    document.getElementById(
+                        "password"
+                    );
+
+
+                if (
+                    togglePassword &&
+                    password
+                ) {
+
+                    togglePassword.addEventListener(
+                        "click",
+                        function () {
+
+                            const isPassword =
+                                password.type ===
+                                "password";
+
+
+                            password.type =
+                                isPassword
+                                    ? "text"
+                                    : "password";
+
+
+                            const icon =
+                                togglePassword.querySelector(
+                                    "i"
+                                );
+
+
+                            if (icon) {
+
+                                icon.classList.toggle(
+                                    "fa-eye",
+                                    !isPassword
+                                );
+
+                                icon.classList.toggle(
+                                    "fa-eye-slash",
+                                    isPassword
+                                );
+
+                            }
+
+                        }
+                    );
+
+                }
+
+
+                /*
+                 * Tombol hapus NIS
+                 */
+
+                const nis =
+                    document.getElementById(
+                        "nis"
+                    );
+
+                const clearNis =
+                    document.getElementById(
+                        "clearNis"
+                    );
+
+
+                if (
+                    nis &&
+                    clearNis
+                ) {
+
+                    clearNis.addEventListener(
+                        "click",
+                        function () {
+
+                            nis.value = "";
+
+                            nis.focus();
+
+                        }
+                    );
+
+                }
+
+
+                /*
+                 * Tutup pesan
+                 */
+
+                const closeMessage =
+                    document.getElementById(
+                        "closeMessage"
+                    );
+
+
+                if (closeMessage) {
+
+                    closeMessage.addEventListener(
+                        "click",
+                        function () {
+
+                            const message =
+                                document.getElementById(
+                                    "loginMessage"
+                                );
+
+                            if (message) {
+                                message.hidden = true;
+                            }
+
+                        }
+                    );
+
+                }
+
+
+                /*
+                 * Tombol kembali dari konfirmasi siswa
+                 */
+
+                const btnBackLogin =
+                    document.getElementById(
+                        "btnBackLogin"
+                    );
+
+
+                if (btnBackLogin) {
+
+                    btnBackLogin.addEventListener(
+                        "click",
+                        function () {
+
+                            const confirmation =
+                                document.getElementById(
+                                    "studentConfirmation"
+                                );
+
+                            const loginCard =
+                                document.getElementById(
+                                    "loginCard"
+                                );
+
+
+                            confirmation.hidden =
+                                true;
+
+                            loginCard.hidden =
+                                false;
+
+
+                            showRole("siswa");
+
+                        }
+                    );
+
+                }
+
+
+                /*
+                 * Memuat NIS yang pernah digunakan
+                 */
+
+                try {
+
+                    const savedNis =
+                        localStorage.getItem(
+                            "pkl_nis"
+                        );
+
+
+                    if (
+                        savedNis &&
+                        nis
+                    ) {
+
+                        nis.value =
+                            savedNis;
+
+                    }
+
+                } catch (error) {
+
+                    console.warn(
+                        "LocalStorage tidak tersedia."
+                    );
+
+                }
+
+            }
+
+        );
+
+    </script>
+
+
+</body>
+</html>
