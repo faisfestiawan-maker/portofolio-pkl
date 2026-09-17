@@ -94,10 +94,171 @@ function bindStudentEvents() {
         form.addEventListener("submit", handlePortfolioSubmit);
     }
 
-    const previewButton = document.getElementById("btnPreviewPdf");
+const previewButton = document.getElementById("btnPreviewPdf");
+
     if (previewButton) {
-        previewButton.addEventListener("click", generatePdfPreview);
+        previewButton.addEventListener("click", async function (event) {
+            event.preventDefault();
+
+            const originalText = previewButton.textContent;
+
+            try {
+                previewButton.disabled = true;
+                previewButton.textContent = "Membuat PDF...";
+
+                const pdfBlob = await generatePdfPreview();
+
+                if (!pdfBlob) {
+                    throw new Error("PDF gagal dibuat.");
+                }
+
+                const pdfUrl = URL.createObjectURL(pdfBlob);
+
+                // Membuka PDF pada tab browser baru
+                const newTab = window.open(pdfUrl, "_blank");
+
+                if (!newTab) {
+                    URL.revokeObjectURL(pdfUrl);
+
+                    throw new Error(
+                        "Preview diblokir browser. Silakan izinkan pop-up untuk situs ini."
+                    );
+                }
+
+                /*
+                * Browser akan menampilkan PDF Viewer.
+                * Siswa dapat mengunduh PDF melalui tombol Download
+                * pada PDF Viewer browser.
+                */
+
+                setTimeout(function () {
+                    URL.revokeObjectURL(pdfUrl);
+                }, 60000);
+
+            } catch (error) {
+                console.error("Gagal preview PDF:", error);
+
+                alert(
+                    error.message ||
+                    "PDF gagal ditampilkan."
+                );
+
+            } finally {
+                previewButton.disabled = false;
+                previewButton.textContent = originalText;
+            }
+        });
     }
+}
+
+
+async function uploadPdfToDrive(pdfBlob) {
+
+  const siswa =
+    getCurrentStudent();
+
+  if (!siswa) {
+
+    throw new Error(
+      "Data siswa tidak ditemukan."
+    );
+
+  }
+
+
+  const pdfBase64 =
+    await blobToBase64(
+      pdfBlob
+    );
+
+
+  const payload = {
+
+    action:
+      "submitPdf",
+
+    nis:
+      siswa.nis,
+
+    nama:
+      siswa.nama,
+
+    pdfName:
+      siswa.nis +
+      "_portofolio.pdf",
+
+    pdfData:
+      pdfBase64
+
+  };
+
+
+  const result =
+    await apiPost(
+      "submitPdf",
+      payload
+    );
+
+
+  if (
+    !result ||
+    !result.success
+  ) {
+
+    throw new Error(
+      result?.message ||
+      "Upload PDF gagal."
+    );
+
+  }
+
+
+  console.log(
+    "PDF berhasil diupload:",
+    result.pdfUrl
+  );
+
+
+  return result;
+
+}
+
+function blobToBase64(blob) {
+
+  return new Promise(
+    function(resolve, reject) {
+
+      const reader =
+        new FileReader();
+
+
+      reader.onloadend =
+        function() {
+
+          resolve(
+            reader.result
+          );
+
+        };
+
+
+      reader.onerror =
+        function(error) {
+
+          reject(
+            error
+          );
+
+        };
+
+
+      reader.readAsDataURL(
+        blob
+      );
+
+    }
+  );
+
 }
 
 async function handlePortfolioSubmit(event) {
@@ -231,7 +392,11 @@ async function handlePortfolioSubmit(event) {
                 student.tahun || "",
 
             tempatTanggalLahir:
-                getInputValue("tempatTanggalLahir"),
+                getInputValue("tempatLahir") +
+                ", " +
+                formatDateIndonesia(
+                    getInputValue("tanggalLahir")
+                ),
 
             jenisKelamin:
                 getInputValue("jenisKelamin"),
@@ -248,17 +413,11 @@ async function handlePortfolioSubmit(event) {
             kota:
                 getInputValue("kota"),
 
-            negara:
-                getInputValue("negara"),
-
-            nomorHP:
+            noHp:
                 getInputValue("noHp"),
 
             email:
                 getInputValue("email"),
-
-            kewarganegaraan:
-                getInputValue("kewarganegaraan"),
 
             hobi:
                 getInputValue("hobi"),
@@ -370,17 +529,36 @@ async function handlePortfolioSubmit(event) {
                     ? result.data.jumlahFoto
                     : 0;
 
-
             alert(
                 "Portofolio berhasil disimpan.\n\n" +
                 "Foto berhasil diupload: " +
                 jumlahFoto +
-                " dari 8."
+                " dari 8.\n\n" +
+                "PDF sedang dibuat dan diupload ke Drive..."
             );
 
+            // Buat PDF dan ambil Blob-nya
+            const pdfBlob =
+                await generatePdfPreview();
 
-            await generatePdfPreview();
+            if (!pdfBlob) {
+                throw new Error(
+                    "PDF gagal dibuat sehingga tidak dapat diupload."
+                );
+            }
 
+            // Upload PDF satu kali saja
+            const uploadResult =
+                await uploadPdfToDrive(pdfBlob);
+
+            console.log(
+                "Hasil upload PDF:",
+                uploadResult
+            );
+
+            alert(
+                "Portofolio dan PDF berhasil disimpan ke Google Drive."
+            );
 
             return;
 
@@ -512,6 +690,16 @@ function getInputValue(id) {
 
 }
 
+function formatDateIndonesia(dateString) {
+    if (!dateString) return "-";
+
+    const date = new Date(dateString + "T00:00:00");
+    if (Number.isNaN(date.getTime())) return dateString;
+
+    const options = { day: "2-digit", month: "long", year: "numeric" };
+    return date.toLocaleDateString("id-ID", options);
+}
+
 
 async function generatePdfPreview() {
 
@@ -519,70 +707,168 @@ async function generatePdfPreview() {
 
     if (!student) {
         alert("Data siswa tidak ditemukan.");
-        return;
+        return null;
     }
 
-    const photoInputs = document.querySelectorAll("#photoInputs input[type='file']");
-    const textAreas = document.querySelectorAll("#photoInputs textarea");
+    const photoInputs =
+        document.querySelectorAll(
+            "#photoInputs input[type='file']"
+        );
 
-    if (photoInputs.length !== 8 || textAreas.length !== 8) {
+    const textAreas =
+        document.querySelectorAll(
+            "#photoInputs textarea"
+        );
+
+    if (
+        photoInputs.length !== 8 ||
+        textAreas.length !== 8
+    ) {
         alert("Input foto atau deskripsi belum lengkap.");
-        return;
+        return null;
     }
 
     const photos = [];
-    const profileFile = document.getElementById("profilePhoto")?.files?.[0];
+
+    const profileFile =
+        document.getElementById("profilePhoto")
+            ?.files?.[0];
 
     try {
-        const profileImage = profileFile ? await convertImageToJpeg(profileFile) : null;
+
+        const profileImage =
+            profileFile
+                ? await convertImageToJpeg(profileFile)
+                : null;
+
+        // =========================================
+        // SIAPKAN 8 FOTO
+        // =========================================
 
         for (let i = 0; i < 8; i++) {
-            const file = photoInputs[i].files[0];
-            const description = textAreas[i].value.trim();
+
+            const file =
+                photoInputs[i].files[0];
+
+            const description =
+                textAreas[i].value.trim();
 
             if (!file) {
                 alert(`Foto ${i + 1} belum dipilih.`);
-                return;
+                return null;
             }
 
             if (!description) {
-                alert(`Deskripsi foto ${i + 1} belum diisi.`);
-                return;
+                alert(
+                    `Deskripsi foto ${i + 1} belum diisi.`
+                );
+                return null;
             }
 
-            const imageData = await convertImageToJpeg(file);
-            const imageMeta = await loadImageDimensions(imageData);
-            photos.push({ image: imageData, description, width: imageMeta.width, height: imageMeta.height });
+            const imageData =
+                await convertImageToJpeg(file);
+
+            const imageMeta =
+                await loadImageDimensions(imageData);
+
+            photos.push({
+                image: imageData,
+                description: description,
+                width: imageMeta.width,
+                height: imageMeta.height
+            });
+
         }
+
+        // =========================================
+        // CEK LIBRARY JSPDF
+        // =========================================
 
         if (!window.jspdf) {
-            alert("Library jsPDF belum berhasil dimuat.");
-            return;
+
+            alert(
+                "Library jsPDF belum berhasil dimuat."
+            );
+
+            return null;
+
         }
 
-        const { jsPDF } = window.jspdf;
-        const pdf = new jsPDF({
-            orientation: "portrait",
-            unit: "mm",
-            format: "a4"
-        });
+        const { jsPDF } =
+            window.jspdf;
+
+        // =========================================
+        // BUAT PDF
+        // =========================================
+
+        const pdf =
+            new jsPDF({
+                orientation: "portrait",
+                unit: "mm",
+                format: "a4"
+            });
 
         const pageWidth = 210;
         const pageHeight = 297;
         const margin = 12;
 
-        const profileMeta = profileImage ? await loadImageDimensions(profileImage) : null;
-        drawCvPage(pdf, student, profileImage, profileMeta, pageWidth, pageHeight, margin);
+        const profileMeta =
+            profileImage
+                ? await loadImageDimensions(profileImage)
+                : null;
 
+        // Halaman biodata
+        drawCvPage(
+            pdf,
+            student,
+            profileImage,
+            profileMeta,
+            pageWidth,
+            pageHeight,
+            margin
+        );
+
+        // Halaman dokumentasi
         pdf.addPage();
-        drawPortfolioGalleryPage(pdf, photos, pageWidth, pageHeight, margin);
 
-        const filename = `Portofolio_${student.nis || "siswa"}.pdf`;
-        pdf.save(filename);
+        drawPortfolioGalleryPage(
+            pdf,
+            photos,
+            pageWidth,
+            pageHeight,
+            margin
+        );
+
+    // =========================================
+    // BUAT BLOB PDF
+    // =========================================
+
+    const pdfBlob = pdf.output("blob");
+
+    // Jangan menggunakan pdf.save() di sini.
+    // Jangan upload PDF di fungsi ini.
+
+    // PDF Blob dikembalikan ke tombol Preview
+    // atau proses Simpan Portofolio.
+
+    return pdfBlob;
+
     } catch (error) {
-        console.error("Gagal membuat preview PDF:", error);
-        alert(error.message || "Preview PDF gagal dibuat.");
+
+        console.error(
+            "Gagal membuat PDF:",
+            error
+        );
+
+        alert(
+            error.message ||
+            "PDF gagal dibuat."
+        );
+
+        return null;
+
     }
+
 }
 
 function drawCvPage(pdf, student, profileImage, profileMeta, pageWidth, pageHeight, margin) {
@@ -621,18 +907,21 @@ function drawCvPage(pdf, student, profileImage, profileMeta, pageWidth, pageHeig
     pdf.text("DATA PRIBADI", xLeft + 4, profileBoxY + profileBoxH + 14);
     pdf.setTextColor(0, 0, 0);
 
+    const tempatLahir = document.getElementById("tempatLahir")?.value || "-";
+    const tanggalLahir = document.getElementById("tanggalLahir")?.value || "-";
+    const tanggalLahirText = tanggalLahir !== "-" ? formatDateIndonesia(tanggalLahir) : "-";
+
     const leftData = [
         ["Nama :", student.nama || "-"],
-        ["Tempat / TTL :", document.getElementById("tempatTanggalLahir")?.value || "-"],
+        ["Tempat Lahir :", tempatLahir],
+        ["Tanggal Lahir :", tanggalLahirText],
         ["Jenis Kelamin :", document.getElementById("jenisKelamin")?.value || "-"],
         ["Agama :", document.getElementById("agama")?.value || "-"],
         ["Status Perkawinan :", document.getElementById("statusPerkawinan")?.value || "-"],
         ["Alamat :", document.getElementById("alamat")?.value || "-"],
         ["Kota :", document.getElementById("kota")?.value || "-"],
-        ["Negara :", document.getElementById("negara")?.value || "-"],
         ["Nomor HP :", document.getElementById("noHp")?.value || "-"],
         ["Email :", document.getElementById("email")?.value || "-"],
-        ["Kewarganegaraan :", document.getElementById("kewarganegaraan")?.value || "-"],
         ["Hobi :", document.getElementById("hobi")?.value || "-"],
     ];
 
@@ -681,49 +970,285 @@ function drawCvPage(pdf, student, profileImage, profileMeta, pageWidth, pageHeig
     });
 }
 
-function drawPortfolioGalleryPage(pdf, photos, pageWidth, pageHeight, margin) {
-    pdf.setFillColor(245, 247, 251);
-    pdf.rect(0, 0, pageWidth, pageHeight, "F");
+function drawPortfolioGalleryPage(
+    pdf,
+    photos,
+    pageWidth,
+    pageHeight,
+    margin
+) {
 
-    pdf.setFont("helvetica", "bold");
+    // =========================================
+    // BACKGROUND
+    // =========================================
+
+    pdf.setFillColor(
+        245,
+        247,
+        251
+    );
+
+    pdf.rect(
+        0,
+        0,
+        pageWidth,
+        pageHeight,
+        "F"
+    );
+
+
+    // =========================================
+    // JUDUL
+    // =========================================
+
+    pdf.setFont(
+        "helvetica",
+        "bold"
+    );
+
     pdf.setFontSize(18);
-    pdf.text("PORTOFOLIO KEGIATAN PKL", pageWidth / 2, 18, { align: "center" });
 
-    const cardWidth = (pageWidth - margin * 2 - 10) / 2;
-    const cardHeight = 52;
-    const startY = 30;
+    pdf.setTextColor(
+        0,
+        0,
+        0
+    );
+
+    pdf.text(
+        "PORTOFOLIO KEGIATAN PKL",
+        pageWidth / 2,
+        18,
+        {
+            align: "center"
+        }
+    );
+
+
+    // =========================================
+    // GRID 2 KOLOM
+    // =========================================
+
     const gap = 8;
 
-    photos.slice(0, 8).forEach((photo, index) => {
-        const col = index % 2;
-        const row = Math.floor(index / 2);
-        const x = margin + col * (cardWidth + gap);
-        const y = startY + row * (cardHeight + gap);
+    const cardWidth =
+        (
+            pageWidth -
+            margin * 2 -
+            gap
+        ) / 2;
 
-        pdf.setDrawColor(180, 180, 180);
-        pdf.rect(x, y, cardWidth, cardHeight, "S");
 
-        try {
-            const boxWidth = cardWidth - 8;
-            const boxHeight = 32;
-            const fit = fitImageRect(photo.width, photo.height, boxWidth, boxHeight);
-            const imgX = x + (cardWidth - fit.width) / 2;
-            const imgY = y + 4 + (boxHeight - fit.height) / 2;
+    const cardHeight = 52;
 
-            pdf.addImage(photo.image, "JPEG", imgX, imgY, fit.width, fit.height, undefined, "FAST");
-        } catch (error) {
-            pdf.setFontSize(10);
-            pdf.text("Foto gagal dimuat", x + cardWidth / 2, y + 18, { align: "center" });
+    const startY = 30;
+
+
+    // =========================================
+    // FOTO
+    // =========================================
+
+    photos.forEach(
+        function(photo, index) {
+
+            /*
+             * Posisi kolom:
+             *
+             * 0 1
+             * 2 3
+             * 4 5
+             * 6 7
+             */
+
+            const col =
+                index % 2;
+
+
+            const row =
+                Math.floor(
+                    index / 2
+                );
+
+
+            /*
+             * POSISI X
+             *
+             * INI BAGIAN YANG DIPERBAIKI
+             */
+
+            const x =
+                margin +
+                col *
+                (
+                    cardWidth +
+                    gap
+                );
+
+
+            const y =
+                startY +
+                row *
+                (
+                    cardHeight +
+                    gap
+                );
+
+
+            // =================================
+            // BORDER KARTU
+            // =================================
+
+            pdf.setDrawColor(
+                180,
+                180,
+                180
+            );
+
+            pdf.rect(
+                x,
+                y,
+                cardWidth,
+                cardHeight,
+                "S"
+            );
+
+
+            // =================================
+            // FOTO
+            // =================================
+
+            try {
+
+                const boxWidth =
+                    cardWidth - 8;
+
+                const boxHeight =
+                    32;
+
+
+                const fit =
+                    fitImageRect(
+                        photo.width,
+                        photo.height,
+                        boxWidth,
+                        boxHeight
+                    );
+
+
+                const imgX =
+                    x +
+                    (
+                        cardWidth -
+                        fit.width
+                    ) / 2;
+
+
+                const imgY =
+                    y +
+                    4 +
+                    (
+                        boxHeight -
+                        fit.height
+                    ) / 2;
+
+
+                pdf.addImage(
+                    photo.image,
+                    "JPEG",
+                    imgX,
+                    imgY,
+                    fit.width,
+                    fit.height,
+                    undefined,
+                    "FAST"
+                );
+
+
+            } catch (error) {
+
+                console.error(
+                    "Gagal memasukkan foto " +
+                    (index + 1),
+                    error
+                );
+
+
+                pdf.setFont(
+                    "helvetica",
+                    "normal"
+                );
+
+                pdf.setFontSize(8);
+
+                pdf.text(
+                    "Foto gagal dimuat",
+                    x +
+                    cardWidth / 2,
+                    y + 18,
+                    {
+                        align: "center"
+                    }
+                );
+
+            }
+
+
+            // =================================
+            // JUDUL KEGIATAN
+            // =================================
+
+            pdf.setFont(
+                "helvetica",
+                "bold"
+            );
+
+            pdf.setFontSize(8);
+
+            pdf.setTextColor(
+                0,
+                0,
+                0
+            );
+
+            pdf.text(
+                `Kegiatan ${index + 1}`,
+                x + 3,
+                y + 41
+            );
+
+
+            // =================================
+            // DESKRIPSI
+            // =================================
+
+            pdf.setFont(
+                "helvetica",
+                "normal"
+            );
+
+            pdf.setFontSize(7);
+
+
+            const description =
+                photo.description ||
+                "";
+
+
+            const descLines =
+                pdf.splitTextToSize(
+                    description,
+                    cardWidth - 10
+                );
+
+
+            pdf.text(
+                descLines.slice(0, 2),
+                x + 3,
+                y + 46
+            );
+
         }
+    );
 
-        pdf.setFont("helvetica", "bold");
-        pdf.setFontSize(10);
-        pdf.text(`Kegiatan ${index + 1}`, x + 3, y + 41);
-
-        pdf.setFont("helvetica", "normal");
-        const descLines = pdf.splitTextToSize(photo.description, cardWidth - 10);
-        pdf.text(descLines.slice(0, 2), x + 3, y + 46);
-    });
 }
 
 function fitImageRect(width, height, maxWidth, maxHeight) {

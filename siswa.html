@@ -51,23 +51,43 @@
               </div>
 
               <div class="field-group">
-                <label for="tempatTanggalLahir">Tempat / Tanggal Lahir</label>
-                <input type="text" id="tempatTanggalLahir" placeholder="Banyuwangi / 23-03-2003">
+                <label for="tempatLahir">Tempat Lahir</label>
+                <input type="text" id="tempatLahir" placeholder="Banyuwangi">
+              </div>
+
+              <div class="field-group">
+                <label for="tanggalLahir">Tanggal Lahir</label>
+                <input type="date" id="tanggalLahir">
               </div>
 
               <div class="field-group">
                 <label for="jenisKelamin">Jenis Kelamin</label>
-                <input type="text" id="jenisKelamin" placeholder="Laki-laki">
+                <select id="jenisKelamin">
+                  <option value="">Pilih</option>
+                  <option value="Laki-laki">Laki-laki</option>
+                  <option value="Perempuan">Perempuan</option>
+                </select>
               </div>
 
               <div class="field-group">
                 <label for="agama">Agama</label>
-                <input type="text" id="agama" placeholder="Islam">
+                <select id="agama">
+                  <option value="">Pilih</option>
+                  <option value="Islam">Islam</option>
+                  <option value="Kristen">Kristen</option>
+                  <option value="Hindu">Hindu</option>
+                  <option value="Buddha">Buddha</option>
+                  <option value="Konghucu">Konghucu</option>
+                </select>
               </div>
 
               <div class="field-group">
                 <label for="statusPerkawinan">Status Perkawinan</label>
-                <input type="text" id="statusPerkawinan" placeholder="Belum Kawin">
+                <select id="statusPerkawinan">
+                  <option value="">Pilih</option>
+                  <option value="Kawin">Kawin</option>
+                  <option value="Belum Kawin">Belum Kawin</option>
+                </select>
               </div>
 
               <div class="field-group">
@@ -81,11 +101,6 @@
               </div>
 
               <div class="field-group">
-                <label for="negara">Negara</label>
-                <input type="text" id="negara" placeholder="Indonesia">
-              </div>
-
-              <div class="field-group">
                 <label for="noHp">Nomor HP</label>
                 <input type="text" id="noHp" placeholder="081234567890">
               </div>
@@ -93,11 +108,6 @@
               <div class="field-group">
                 <label for="email">Email</label>
                 <input type="email" id="email" placeholder="nama@email.com">
-              </div>
-
-              <div class="field-group">
-                <label for="kewarganegaraan">Kewarganegaraan</label>
-                <input type="text" id="kewarganegaraan" placeholder="Indonesia">
               </div>
 
               <div class="field-group">
@@ -147,9 +157,9 @@
     </main>
   </div>
 
-    <div class="pdf-page">
+    <div id="portfolioPreview" class="pdf-page" hidden>
       <h2 class="pdf-title">PORTOFOLIO KEGIATAN PKL</h2>
-      <p class="pdf-subtitle">SMKN 1 GLAGAH - TEKNIK ELEKTRONIKA (Lanjutan)</p>
+      <p class="pdf-subtitle">SMKN 1 GLAGAH - TEKNIK ELEKTRONIKA</p>
       <div class="photo-grid" id="gridPage2"></div>
     </div>
   </div>
