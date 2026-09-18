@@ -526,10 +526,7 @@ async function handlePortfolioSubmit(event) {
             const uploadResult =
                 await uploadPdfToDrive(
                     pdfBlob,
-                    {
-                        nis: payload.nis,
-                        nama: payload.nama
-                    }
+                    payload
                 );
 
             console.log(
