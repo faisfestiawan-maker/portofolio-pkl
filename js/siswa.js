@@ -152,74 +152,49 @@ const previewButton = document.getElementById("btnPreviewPdf");
 }
 
 
-async function uploadPdfToDrive(pdfBlob) {
+async function uploadPdfToDrive(pdfBlob, dataSiswa) {
 
-  const siswa =
-    getCurrentStudent();
+    const pdfBase64 =
+        await blobToBase64(pdfBlob);
 
-  if (!siswa) {
+    const payload = {
 
-    throw new Error(
-      "Data siswa tidak ditemukan."
+        nis: dataSiswa.nis,
+
+        nama: dataSiswa.nama,
+
+        pdfName:
+            dataSiswa.nis + "_portofolio.pdf",
+
+        pdfData:
+            pdfBase64
+
+    };
+
+    console.log(
+        "Upload PDF dengan data siswa:",
+        dataSiswa
     );
 
-  }
+    const result =
+        await apiPost(
+            "submitPdf",
+            payload
+        );
 
+    if (
+        !result ||
+        !result.success
+    ) {
 
-  const pdfBase64 =
-    await blobToBase64(
-      pdfBlob
-    );
+        throw new Error(
+            result?.message ||
+            "Upload PDF gagal."
+        );
 
+    }
 
-  const payload = {
-
-    action:
-      "submitPdf",
-
-    nis:
-      siswa.nis,
-
-    nama:
-      siswa.nama,
-
-    pdfName:
-      siswa.nis +
-      "_portofolio.pdf",
-
-    pdfData:
-      pdfBase64
-
-  };
-
-
-  const result =
-    await apiPost(
-      "submitPdf",
-      payload
-    );
-
-
-  if (
-    !result ||
-    !result.success
-  ) {
-
-    throw new Error(
-      result?.message ||
-      "Upload PDF gagal."
-    );
-
-  }
-
-
-  console.log(
-    "PDF berhasil diupload:",
-    result.pdfUrl
-  );
-
-
-  return result;
+    return result;
 
 }
 
@@ -549,7 +524,13 @@ async function handlePortfolioSubmit(event) {
 
             // Upload PDF satu kali saja
             const uploadResult =
-                await uploadPdfToDrive(pdfBlob);
+                await uploadPdfToDrive(
+                    pdfBlob,
+                    {
+                        nis: payload.nis,
+                        nama: payload.nama
+                    }
+                );
 
             console.log(
                 "Hasil upload PDF:",

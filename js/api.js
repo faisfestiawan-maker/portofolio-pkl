@@ -279,23 +279,41 @@ async function apiPost(
 
     validateApiUrl();
 
+    console.log(
+        "apiPost action:",
+        action
+    );
+
+    console.log(
+        "apiPost payload:",
+        payload
+    );
+
+    if (
+        !action ||
+        typeof action !== "string" ||
+        action.trim() === ""
+    ) {
+
+        throw new Error(
+            "apiPost dipanggil tanpa action."
+        );
+
+    }
 
     const requestData =
         new URLSearchParams();
 
-
     requestData.append(
         "action",
-        action
+        action.trim()
     );
-
 
     Object.keys(payload).forEach(
         function(key) {
 
             const value =
                 payload[key];
-
 
             if (
                 value !== undefined &&
@@ -325,6 +343,10 @@ async function apiPost(
         }
     );
 
+    console.log(
+        "Data POST yang dikirim:",
+        requestData.toString().substring(0, 500)
+    );
 
     const requestOptions = {
 
@@ -350,7 +372,6 @@ async function apiPost(
 
     };
 
-
     try {
 
         const response =
@@ -358,7 +379,6 @@ async function apiPost(
                 API_URL,
                 requestOptions
             );
-
 
         if (!response.ok) {
 
@@ -369,16 +389,13 @@ async function apiPost(
 
         }
 
-
         const text =
             await response.text();
-
 
         console.log(
             "API response:",
             text
         );
-
 
         try {
 
@@ -397,7 +414,6 @@ async function apiPost(
             };
 
         }
-
 
     } catch (error) {
 
