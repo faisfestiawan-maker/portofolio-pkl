@@ -481,47 +481,29 @@ async function apiPost(
 async function getSiswa(nis) {
 
     if (!nis) {
-
         return {
-
             success: false,
-
-            message:
-                "NIS belum dimasukkan."
-
+            message: "NIS belum dimasukkan."
         };
-
     }
 
-
-    nis =
-        String(nis).trim();
-
+    nis = String(nis).trim();
 
     if (!nis) {
-
         return {
-
             success: false,
-
-            message:
-                "NIS belum dimasukkan."
-
+            message: "NIS belum dimasukkan."
         };
-
     }
-
 
     try {
 
-        const result =
-            await apiGet(
-                "getSiswa",
-                {
-                    nis: nis
-                }
-            );
-
+        const result = await apiPost(
+            "getSiswa",
+            {
+                nis: nis
+            }
+        );
 
         return result;
 
@@ -532,19 +514,13 @@ async function getSiswa(nis) {
             error
         );
 
-
         return {
-
             success: false,
-
             message:
                 error.message ||
                 "Terjadi kesalahan saat mengambil data siswa."
-
         };
-
     }
-
 }
 
 
