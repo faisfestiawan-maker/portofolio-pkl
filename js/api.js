@@ -279,41 +279,52 @@ async function apiPost(
 
     validateApiUrl();
 
-    console.log(
-        "apiPost action:",
-        action
-    );
 
-    console.log(
-        "apiPost payload:",
-        payload
-    );
-
+    // Pastikan action valid
     if (
         !action ||
-        typeof action !== "string" ||
-        action.trim() === ""
+        typeof action !== "string"
     ) {
 
         throw new Error(
-            "apiPost dipanggil tanpa action."
+            "Action API tidak valid."
         );
 
     }
 
+
+    // Salin payload agar tidak mengubah
+    // object asli yang digunakan di luar fungsi
+    const cleanPayload = {
+        ...payload
+    };
+
+
+    // Hapus action dari payload
+    // karena action akan ditambahkan oleh apiPost()
+    delete cleanPayload.action;
+
+
     const requestData =
         new URLSearchParams();
 
+
+    // Tambahkan action hanya satu kali
     requestData.append(
         "action",
         action.trim()
     );
 
-    Object.keys(payload).forEach(
+
+    // Tambahkan data payload lainnya
+    Object.keys(
+        cleanPayload
+    ).forEach(
         function(key) {
 
             const value =
-                payload[key];
+                cleanPayload[key];
+
 
             if (
                 value !== undefined &&
@@ -326,14 +337,18 @@ async function apiPost(
 
                     requestData.append(
                         key,
-                        JSON.stringify(value)
+                        JSON.stringify(
+                            value
+                        )
                     );
 
                 } else {
 
                     requestData.append(
                         key,
-                        String(value)
+                        String(
+                            value
+                        )
                     );
 
                 }
@@ -343,10 +358,24 @@ async function apiPost(
         }
     );
 
+
+    console.log(
+        "apiPost action:",
+        action
+    );
+
+
+    console.log(
+        "apiPost payload:",
+        cleanPayload
+    );
+
+
     console.log(
         "Data POST yang dikirim:",
-        requestData.toString().substring(0, 500)
+        requestData.toString()
     );
+
 
     const requestOptions = {
 
@@ -372,6 +401,7 @@ async function apiPost(
 
     };
 
+
     try {
 
         const response =
@@ -380,7 +410,10 @@ async function apiPost(
                 requestOptions
             );
 
-        if (!response.ok) {
+
+        if (
+            !response.ok
+        ) {
 
             throw new Error(
                 "Request gagal dengan status " +
@@ -389,17 +422,22 @@ async function apiPost(
 
         }
 
+
         const text =
             await response.text();
+
 
         console.log(
             "API response:",
             text
         );
 
+
         try {
 
-            return JSON.parse(text);
+            return JSON.parse(
+                text
+            );
 
         } catch (parseError) {
 
@@ -415,6 +453,7 @@ async function apiPost(
 
         }
 
+
     } catch (error) {
 
         console.error(
@@ -427,7 +466,6 @@ async function apiPost(
     }
 
 }
-
 
 /* =========================================================
    GET DATA SISWA
@@ -562,37 +600,19 @@ async function testApi() {
  */
 
 async function getAllSiswa() {
-
     try {
-
-        const result =
-            await apiGet(
-                "getAllSiswa"
-            );
-
-
-        return result;
-
+        return await apiPost(
+            "getAllSiswa",
+            {}
+        );
     } catch (error) {
-
         console.error(
             "getAllSiswa error:",
             error
         );
 
-
-        return {
-
-            success: false,
-
-            message:
-                error.message ||
-                "Gagal mengambil data siswa."
-
-        };
-
+        throw error;
     }
-
 }
 
 

@@ -502,7 +502,6 @@ function continueToStudentPage() {
 
 }
 
-
 /* =========================================================
    LOGIN GURU / ADMIN
 ========================================================= */
@@ -512,22 +511,288 @@ async function handleLoginGuru(event) {
     event.preventDefault();
 
 
+    const emailInput =
+        document.getElementById(
+            "emailGuru"
+        );
+
+
+    const passwordInput =
+        document.getElementById(
+            "password"
+        );
+
+
+    if (
+        !emailInput ||
+        !passwordInput
+    ) {
+
+        showLoginMessage(
+            "Kesalahan Form",
+            "Input email atau password guru tidak ditemukan.",
+            "error"
+        );
+
+        return;
+
+    }
+
+
+    const email =
+        emailInput.value
+            .trim()
+            .toLowerCase();
+
+
+    const password =
+        passwordInput.value
+            .trim();
+
+
     /*
-     * Untuk sementara login guru belum diaktifkan.
-     *
-     * Kita akan membuat endpoint:
-     *
-     * action=loginAdmin
-     *
-     * pada Code.gs setelah login siswa
-     * sudah berhasil.
+     * Validasi input
      */
 
-    showLoginMessage(
-        "Login Guru/Admin",
-        "Fitur login Guru/Admin akan kita aktifkan setelah sistem autentikasi admin selesai dibuat.",
-        "info"
+    if (!email) {
+
+        showLoginMessage(
+            "Perhatian",
+            "Silakan masukkan email guru terlebih dahulu.",
+            "warning"
+        );
+
+
+        emailInput.focus();
+
+        return;
+
+    }
+
+
+    if (!password) {
+
+        showLoginMessage(
+            "Perhatian",
+            "Silakan masukkan password terlebih dahulu.",
+            "warning"
+        );
+
+
+        passwordInput.focus();
+
+        return;
+
+    }
+
+
+    /*
+     * Validasi format email
+     */
+
+    if (
+        !emailInput.checkValidity()
+    ) {
+
+        showLoginMessage(
+            "Email Tidak Valid",
+            "Silakan masukkan alamat email yang benar.",
+            "warning"
+        );
+
+
+        emailInput.focus();
+
+        return;
+
+    }
+
+
+    /*
+     * Aktifkan loading
+     */
+
+    setGuruLoginLoading(
+        true
     );
+
+
+    hideLoginMessage();
+
+
+    try {
+
+        console.log(
+            "Login guru dengan email:",
+            email
+        );
+
+
+        /*
+         * Panggil API loginGuru
+         */
+
+        const result =
+            await apiPost(
+                "loginGuru",
+                {
+
+                    email:
+                        email,
+
+                    password:
+                        password
+
+                }
+            );
+
+
+        console.log(
+            "Response loginGuru:",
+            result
+        );
+
+
+        /*
+         * Periksa hasil login
+         */
+
+        if (
+            !result ||
+            result.success !== true
+        ) {
+
+            showLoginMessage(
+                "Login Gagal",
+                result?.message ||
+                "Email atau password salah.",
+                "error"
+            );
+
+
+            return;
+
+        }
+
+
+        /*
+         * Pastikan data guru tersedia
+         */
+
+        if (
+            !result.data
+        ) {
+
+            throw new Error(
+                "Data guru tidak tersedia dari server."
+            );
+
+        }
+
+
+        /*
+         * Simpan sesi guru
+         */
+
+        try {
+
+            const sessionData = {
+                ...result.data,
+                role: String(
+                    result.data.role ||
+                    result.data.roles ||
+                    result.data.jenis ||
+                    result.data.level ||
+                    "guru"
+                ).trim() || "guru"
+            };
+
+            sessionStorage.setItem(
+                "guru_session",
+                JSON.stringify(
+                    sessionData
+                )
+            );
+
+
+        } catch (storageError) {
+
+            console.error(
+                "Gagal menyimpan sesi guru:",
+                storageError
+            );
+
+
+            throw new Error(
+                "Sesi guru tidak dapat disimpan."
+            );
+
+        }
+
+
+        /*
+         * Simpan email jika checkbox dicentang
+         */
+
+        saveRememberedGuruEmail(
+            email
+        );
+
+
+        /*
+         * Tampilkan pesan berhasil
+         */
+
+        showLoginMessage(
+            "Login Berhasil",
+            "Selamat datang, " +
+            (
+                result.data.nama ||
+                "Guru"
+            ) +
+            ". Mengalihkan ke dashboard...",
+            "success"
+        );
+
+
+        /*
+         * Arahkan ke dashboard guru
+         */
+
+        setTimeout(
+            function () {
+
+                window.location.href =
+                    "dashboard.html";
+
+            },
+            700
+        );
+
+
+    } catch (error) {
+
+        console.error(
+            "Login guru error:",
+            error
+        );
+
+
+        showLoginMessage(
+            "Terjadi Kesalahan",
+            error.message ||
+            "Tidak dapat menghubungi server.",
+            "error"
+        );
+
+
+    } finally {
+
+        setGuruLoginLoading(
+            false
+        );
+
+    }
 
 }
 
@@ -696,6 +961,74 @@ function showLoginMessage(
         },
         50
     );
+
+}
+
+/* =========================================================
+   LOADING GURU
+========================================================= */
+
+function setGuruLoginLoading(
+    loading
+) {
+
+    const button =
+        document.getElementById(
+            "btnLoginGuru"
+        );
+
+
+    if (!button) {
+
+        return;
+
+    }
+
+
+    const buttonText =
+        button.querySelector(
+            ".button-text"
+        );
+
+
+    const buttonIcon =
+        button.querySelector(
+            ".button-icon"
+        );
+
+
+    const buttonLoading =
+        button.querySelector(
+            ".button-loading"
+        );
+
+
+    button.disabled =
+        loading;
+
+
+    if (buttonText) {
+
+        buttonText.hidden =
+            loading;
+
+    }
+
+
+    if (buttonIcon) {
+
+        buttonIcon.hidden =
+            loading;
+
+    }
+
+
+    if (buttonLoading) {
+
+        buttonLoading.hidden =
+            !loading;
+
+    }
 
 }
 
@@ -899,3 +1232,120 @@ window.PKLLogin = {
         }
 
 };
+
+/* =========================================================
+   REMEMBER EMAIL GURU
+========================================================= */
+
+function saveRememberedGuruEmail(
+    email
+) {
+
+    const checkbox =
+        document.getElementById(
+            "rememberGuru"
+        );
+
+
+    if (!checkbox) {
+
+        return;
+
+    }
+
+
+    try {
+
+        if (
+            checkbox.checked &&
+            email
+        ) {
+
+            localStorage.setItem(
+                "guru_email",
+                email
+            );
+
+
+        } else {
+
+            localStorage.removeItem(
+                "guru_email"
+            );
+
+        }
+
+
+    } catch (error) {
+
+        console.warn(
+            "Tidak dapat menyimpan email guru:",
+            error
+        );
+
+    }
+
+}
+
+
+/* =========================================================
+   LOAD EMAIL GURU TERSIMPAN
+========================================================= */
+
+function loadRememberedGuruEmail() {
+
+    const emailInput =
+        document.getElementById(
+            "emailGuru"
+        );
+
+
+    const checkbox =
+        document.getElementById(
+            "rememberGuru"
+        );
+
+
+    if (
+        !emailInput ||
+        !checkbox
+    ) {
+
+        return;
+
+    }
+
+
+    try {
+
+        const savedEmail =
+            localStorage.getItem(
+                "guru_email"
+            );
+
+
+        if (
+            savedEmail
+        ) {
+
+            emailInput.value =
+                savedEmail;
+
+            checkbox.checked =
+                true;
+
+        }
+
+
+    } catch (error) {
+
+        console.warn(
+            "Tidak dapat membaca email guru tersimpan:",
+            error
+        );
+
+    }
+
+}
+
+

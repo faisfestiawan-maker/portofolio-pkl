@@ -12,6 +12,7 @@ function initStudentPage() {
 
     populateStudentProfile(student);
     renderPortfolioInputs();
+    restoreStoredPortfolioPdf(student);
     bindStudentEvents();
 }
 
@@ -85,6 +86,7 @@ function bindStudentEvents() {
     if (btnLogout) {
         btnLogout.addEventListener("click", function () {
             sessionStorage.removeItem("pkl_student");
+            sessionStorage.removeItem(getPortfolioPdfKey(getCurrentStudent()));
             window.location.href = "index.html";
         });
     }
@@ -151,6 +153,110 @@ const previewButton = document.getElementById("btnPreviewPdf");
     }
 }
 
+
+function getPortfolioPdfKey(student) {
+    return `pkl_portfolio_pdf_${(student?.nis || "unknown").trim()}`;
+}
+
+function saveStoredPortfolioPdf(pdfBlob, student) {
+    if (!pdfBlob || !student) return;
+
+    const reader = new FileReader();
+    const key = getPortfolioPdfKey(student);
+
+    reader.onloadend = function () {
+        try {
+            sessionStorage.setItem(key, String(reader.result || ""));
+            showStoredPortfolioPdf(reader.result, student);
+        } catch (error) {
+            console.error("Gagal menyimpan PDF di browser:", error);
+        }
+    };
+
+    reader.onerror = function () {
+        console.error("Gagal mengubah PDF menjadi data URL.");
+    };
+
+    reader.readAsDataURL(pdfBlob);
+}
+
+function restoreStoredPortfolioPdf(student) {
+    if (!student) return;
+
+    const key = getPortfolioPdfKey(student);
+    const pdfData = sessionStorage.getItem(key);
+
+    if (pdfData) {
+        showStoredPortfolioPdf(pdfData, student);
+    }
+}
+
+function dataUrlToBlob(dataUrl) {
+    if (!dataUrl || typeof dataUrl !== "string") return null;
+
+    const parts = dataUrl.split(",");
+    const meta = parts[0] || "";
+    const data = parts[1] || "";
+
+    if (!data) return null;
+
+    const mimeMatch = meta.match(/data:(.*?);base64/i);
+    const mime = mimeMatch && mimeMatch[1] ? mimeMatch[1] : "application/pdf";
+
+    const binaryString = atob(data);
+    const bytes = new Uint8Array(binaryString.length);
+
+    for (let i = 0; i < binaryString.length; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+    }
+
+    return new Blob([bytes], { type: mime });
+}
+
+function showStoredPortfolioPdf(pdfData, student) {
+    const panel = document.getElementById("portfolioDownloadPanel");
+    const previewLink = document.getElementById("portfolioPdfPreview");
+    const downloadLink = document.getElementById("portfolioPdfDownload");
+
+    if (!panel || !previewLink || !downloadLink || !pdfData) {
+        return;
+    }
+
+    const fileName = `${(student?.nis || "portofolio")}_portofolio.pdf`;
+
+    let previewUrl = null;
+    const blob = dataUrlToBlob(pdfData);
+
+    if (blob) {
+        previewUrl = URL.createObjectURL(blob);
+    }
+
+    previewLink.href = previewUrl || pdfData;
+    previewLink.target = "_blank";
+    previewLink.rel = "noopener noreferrer";
+    previewLink.removeAttribute("download");
+    previewLink.setAttribute("title", "Lihat PDF portfolio");
+
+    if (previewUrl) {
+        previewLink.onclick = function () {
+            setTimeout(function () {
+                URL.revokeObjectURL(previewUrl);
+            }, 30000);
+        };
+    } else {
+        previewLink.onclick = null;
+    }
+
+    downloadLink.href = pdfData;
+    downloadLink.setAttribute("download", fileName);
+    downloadLink.setAttribute("title", "Download PDF portfolio");
+    downloadLink.onclick = function () {
+        if (!pdfData) return;
+        downloadLink.href = pdfData;
+    };
+
+    panel.hidden = false;
+}
 
 async function uploadPdfToDrive(pdfBlob, dataSiswa) {
 
@@ -534,8 +640,11 @@ async function handlePortfolioSubmit(event) {
                 uploadResult
             );
 
+            saveStoredPortfolioPdf(pdfBlob, student);
+
             alert(
-                "Portofolio dan PDF berhasil disimpan ke Google Drive."
+                "Portofolio dan PDF berhasil disimpan ke Google Drive.\n\n" +
+                "PDF juga sudah ditampilkan di halaman ini agar bisa dibuka atau diunduh ulang."
             );
 
             return;

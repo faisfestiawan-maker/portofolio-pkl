@@ -368,7 +368,7 @@
 
 
                 <!-- ==================================================
-                     LOGIN GURU / ADMIN
+                    LOGIN GURU / ADMIN
                 =================================================== -->
 
                 <form
@@ -378,7 +378,6 @@
                     hidden
                 >
 
-
                     <div class="form-title">
 
                         <h3>
@@ -386,38 +385,41 @@
                         </h3>
 
                         <p>
-                            Gunakan akun yang telah terdaftar.
+                            Gunakan email dan password akun yang telah terdaftar.
                         </p>
 
                     </div>
 
 
-                    <!-- USERNAME -->
+                    <!-- EMAIL GURU -->
 
                     <div class="form-group">
 
                         <label
-                            for="username"
+                            for="emailGuru"
                         >
 
-                            <i class="fa-solid fa-user"></i>
+                            <i class="fa-solid fa-envelope"></i>
 
-                            Username
+                            Email Guru
 
                         </label>
 
 
                         <div class="input-wrapper">
 
-                            <i class="fa-solid fa-user input-icon"></i>
+                            <i
+                                class="fa-solid fa-envelope input-icon"
+                            ></i>
+
 
                             <input
-                                type="text"
-                                id="username"
-                                name="username"
-                                placeholder="Masukkan username"
+                                type="email"
+                                id="emailGuru"
+                                name="email"
+                                placeholder="Masukkan email guru"
                                 autocomplete="username"
-                                maxlength="50"
+                                maxlength="100"
                                 required
                             >
 
@@ -443,7 +445,10 @@
 
                         <div class="input-wrapper">
 
-                            <i class="fa-solid fa-lock input-icon"></i>
+                            <i
+                                class="fa-solid fa-lock input-icon"
+                            ></i>
+
 
                             <input
                                 type="password"
@@ -475,7 +480,7 @@
                     </div>
 
 
-                    <!-- REMEMBER -->
+                    <!-- REMEMBER EMAIL -->
 
                     <div class="form-options">
 
@@ -489,7 +494,7 @@
                             <span class="checkbox-custom"></span>
 
                             <span>
-                                Ingat username
+                                Ingat email
                             </span>
 
                         </label>
@@ -507,27 +512,34 @@
 
                         <span class="button-icon">
 
-                            <i class="fa-solid fa-right-to-bracket"></i>
+                            <i
+                                class="fa-solid fa-right-to-bracket"
+                            ></i>
 
                         </span>
+
 
                         <span class="button-text">
+
                             Masuk ke Dashboard
+
                         </span>
+
 
                         <span
                             class="button-loading"
                             hidden
                         >
 
-                            <i class="fa-solid fa-spinner fa-spin"></i>
+                            <i
+                                class="fa-solid fa-spinner fa-spin"
+                            ></i>
 
                             Memeriksa...
 
                         </span>
 
                     </button>
-
 
                 </form>
 
@@ -955,9 +967,12 @@
                         );
 
 
-                        formLoginGuru.hidden = false;
+                        formLoginGuru.hidden =
+                            false;
 
-                        formLoginSiswa.hidden = true;
+                        formLoginSiswa.hidden =
+                            true;
+
 
                         formLoginGuru.classList.add(
                             "active"
@@ -971,13 +986,15 @@
                         setTimeout(
                             function () {
 
-                                const username =
+                                const emailGuru =
                                     document.getElementById(
-                                        "username"
+                                        "emailGuru"
                                     );
 
-                                if (username) {
-                                    username.focus();
+                                if (emailGuru) {
+
+                                    emailGuru.focus();
+
                                 }
 
                             },
