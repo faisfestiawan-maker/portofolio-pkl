@@ -299,6 +299,35 @@ async function apiPost(
         ...payload
     };
 
+// ======================================
+// TAMBAHKAN SESSION TOKEN UNTUK ADMIN
+// ======================================
+
+const adminActions = [
+    "adminGetMasterData",
+    "adminSaveGuru",
+    "adminSaveMapel",
+    "adminSaveKelas",
+    "adminSavePenugasan"
+];
+
+if (adminActions.includes(action.trim())) {
+    let session;
+
+    try {
+        const savedSession = sessionStorage.getItem("guru_session");
+        session = savedSession ? JSON.parse(savedSession) : null;
+    } catch (error) {
+        throw new Error("Data session tidak valid. Silakan login ulang.");
+    }
+
+    if (!session || !session.sessionToken) {
+        throw new Error("Token session admin tidak ditemukan. Silakan login ulang.");
+    }
+
+    cleanPayload.sessionToken = session.sessionToken;
+}
+
 
     // Hapus action dari payload
     // karena action akan ditambahkan oleh apiPost()

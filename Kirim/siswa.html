@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portofolio PKL</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body class="student-page">
+  <div class="student-shell">
+    <header class="student-header">
+      <div>
+        <span class="eyebrow">Portofolio PKL</span>
+        <h1>Dokumentasi Kegiatan Siswa</h1>
+      </div>
+      <button type="button" class="btn btn-secondary" id="btnLogout">Keluar</button>
+    </header>
+
+    <main class="student-main">
+      <section class="student-card">
+        <div class="student-profile">
+          <div class="profile-item">
+            <span class="label">Nama</span>
+            <strong id="studentNama">-</strong>
+          </div>
+          <div class="profile-item">
+            <span class="label">NIS</span>
+            <strong id="studentNis">-</strong>
+          </div>
+          <div class="profile-item">
+            <span class="label">Kelas</span>
+            <strong id="studentKelas">-</strong>
+          </div>
+          <div class="profile-item">
+            <span class="label">Tempat PKL</span>
+            <strong id="studentTempat">-</strong>
+          </div>
+        </div>
+
+        <form id="portfolioForm" class="portfolio-form">
+          <div class="cv-input-section">
+            <div class="section-title-wrap">
+              <h2>Data CV Siswa</h2>
+            </div>
+
+            <div class="cv-extra-fields">
+              <div class="field-group full">
+                <label for="profilePhoto">Foto Profil</label>
+                <input type="file" id="profilePhoto" accept="image/*">
+              </div>
+
+              <div class="field-group">
+                <label for="tempatLahir">Tempat Lahir</label>
+                <input type="text" id="tempatLahir" placeholder="Banyuwangi">
+              </div>
+
+              <div class="field-group">
+                <label for="tanggalLahir">Tanggal Lahir</label>
+                <input type="date" id="tanggalLahir">
+              </div>
+
+              <div class="field-group">
+                <label for="jenisKelamin">Jenis Kelamin</label>
+                <select id="jenisKelamin">
+                  <option value="">Pilih</option>
+                  <option value="Laki-laki">Laki-laki</option>
+                  <option value="Perempuan">Perempuan</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label for="agama">Agama</label>
+                <select id="agama">
+                  <option value="">Pilih</option>
+                  <option value="Islam">Islam</option>
+                  <option value="Kristen">Kristen</option>
+                  <option value="Hindu">Hindu</option>
+                  <option value="Buddha">Buddha</option>
+                  <option value="Konghucu">Konghucu</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label for="statusPerkawinan">Status Perkawinan</label>
+                <select id="statusPerkawinan">
+                  <option value="">Pilih</option>
+                  <option value="Kawin">Kawin</option>
+                  <option value="Belum Kawin">Belum Kawin</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label for="alamat">Alamat</label>
+                <input type="text" id="alamat" placeholder="Jalan Pahlawan No. 1, Banyuwangi">
+              </div>
+
+              <div class="field-group">
+                <label for="kota">Kota</label>
+                <input type="text" id="kota" placeholder="Banyuwangi">
+              </div>
+
+              <div class="field-group">
+                <label for="noHp">Nomor HP</label>
+                <input type="text" id="noHp" placeholder="081234567890">
+              </div>
+
+              <div class="field-group">
+                <label for="email">Email</label>
+                <input type="email" id="email" placeholder="nama@email.com">
+              </div>
+
+              <div class="field-group">
+                <label for="hobi">Hobi</label>
+                <input type="text" id="hobi" placeholder="Elektronika, Programming, ...">
+              </div>
+
+              <div class="field-group full">
+                <label for="tentangSaya">Tentang Saya</label>
+                <textarea id="tentangSaya" rows="4" placeholder="Tuliskan deskripsi singkat tentang diri Anda..."></textarea>
+              </div>
+
+              <div class="field-group full">
+                <label for="riwayatPendidikan">Riwayat Pendidikan</label>
+                <textarea id="riwayatPendidikan" rows="4" placeholder="SMK ..."></textarea>
+              </div>
+
+              <div class="field-group full">
+                <label for="pengalamanOrganisasi">Pengalaman Organisasi</label>
+                <textarea id="pengalamanOrganisasi" rows="4" placeholder="OSIS / organisasi lain..."></textarea>
+              </div>
+
+              <div class="field-group full">
+                <label for="pengalamanKerja">Pengalaman Kerja</label>
+                <textarea id="pengalamanKerja" rows="5" placeholder="Magang / kerja praktek..."></textarea>
+              </div>
+
+              <div class="field-group full">
+                <label for="keahlian">Keahlian</label>
+                <textarea id="keahlian" rows="3" placeholder="Teknik Perawatan Mesin, ..."></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-title-wrap">
+            <h2>Dokumentasi Kegiatan (8 Foto & Deskripsi)</h2>
+          </div>
+
+          <div id="photoInputs" class="photo-grid-inputs"></div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Simpan Portofolio</button>
+            <button type="button" class="btn btn-secondary" id="btnPreviewPdf">Preview PDF</button>
+          </div>
+        </form>
+
+        <div id="portfolioDownloadPanel" class="portfolio-download-panel" hidden>
+          <div class="download-header">
+            <div>
+              <span class="eyebrow">Portofolio Tersimpan</span>
+              <h3>PDF Portofolio Anda</h3>
+            </div>
+            <span class="status-chip">Siap diunduh</span>
+          </div>
+
+          <p>Portofolio yang sudah dikirim ke Google Drive juga tersimpan di browser Anda, sehingga bisa dibuka kembali kapan saja.</p>
+
+          <div class="download-actions">
+            <a id="portfolioPdfPreview" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">Lihat PDF</a>
+            <a id="portfolioPdfDownload" class="btn btn-primary" download>Download PDF</a>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+    <div id="portfolioPreview" class="pdf-page" hidden>
+      <h2 class="pdf-title">PORTOFOLIO KEGIATAN PKL</h2>
+      <p class="pdf-subtitle">SMKN 1 GLAGAH - TEKNIK ELEKTRONIKA</p>
+      <div class="photo-grid" id="gridPage2"></div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/siswa.js"></script>
+</body>
+</html>

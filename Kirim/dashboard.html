@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Guru - Portofolio PKL</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+</head>
+<body>
+  <div class="dashboard-layout">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">
+          <img src="assets/logo.png" alt="Logo SMKN 1 Glagah">
+        </div>
+        <div class="sidebar-brand">
+          <strong>PKL Monitor</strong>
+          <span>SMKN 1 Glagah</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-menu" aria-label="Menu utama">
+        <div class="menu-section">Menu</div>
+        <button type="button" class="menu-item active" data-target="overviewSection">
+          <i class="fa-solid fa-gauge-high"></i>
+          <span>Dashboard</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-user">
+          <div class="user-avatar">G</div>
+          <div class="user-info">
+            <strong id="profileInfo">Guru / Admin</strong>
+            <span>Monitoring PKL</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="dashboard-main">
+      <header class="dashboard-topbar">
+        <div class="topbar-left">
+          <button class="sidebar-toggle" type="button" aria-label="Buka menu">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+          <div class="page-heading">
+            <h1 id="dashboardInfo">Monitoring & Portofolio PKL</h1>
+            <p>Dashboard Guru / Admin</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-secondary" id="btnLogout">
+            <i class="fa-solid fa-right-from-bracket"></i>
+            Keluar
+          </button>
+        </div>
+      </header>
+
+      <div class="dashboard-content">
+        <section id="overviewSection" class="dashboard-view">
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-icon"><i class="fa-solid fa-user-graduate"></i></div>
+              <div class="stat-info">
+                <span>Total Siswa</span>
+                <strong id="jumlahSiswa">0</strong>
+              </div>
+            </div>
+
+            <div class="stat-card success-card">
+              <div class="stat-icon"><i class="fa-solid fa-circle-check"></i></div>
+              <div class="stat-info">
+                <span>Sudah Submit</span>
+                <strong id="jumlahSudah">0</strong>
+              </div>
+            </div>
+
+            <div class="stat-card warning-card">
+              <div class="stat-icon"><i class="fa-solid fa-clock"></i></div>
+              <div class="stat-info">
+                <span>Belum Submit</span>
+                <strong id="jumlahBelum">0</strong>
+              </div>
+            </div>
+
+            <div class="stat-card info-card">
+              <div class="stat-icon"><i class="fa-solid fa-book-open"></i></div>
+              <div class="stat-info">
+                <span>Bimbingan</span>
+                <strong id="jumlahBimbingan">0</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="overview-summary-block">
+            <div id="overviewProgressSummary" class="overview-progress-summary"></div>
+          </div>
+
+          <div class="dashboard-card">
+            <div class="dashboard-card-header">
+              <div class="card-heading">
+                <h2 id="tableTitle">Daftar Siswa Bimbingan</h2>
+                <p id="tableSubtitle">Monitoring status pengiriman portofolio siswa</p>
+              </div>
+            </div>
+
+            <div class="dashboard-card-body">
+              <div class="filter-bar">
+                <div class="search-box">
+                  <i class="fa-solid fa-magnifying-glass"></i>
+                  <input id="searchSiswa" type="text" placeholder="Cari siswa, NIS, atau kelas...">
+                </div>
+
+                <select id="filterStatus" class="filter-select" aria-label="Filter status portofolio">
+                  <option value="all">Semua Status</option>
+                  <option value="submitted">Sudah Submit</option>
+                  <option value="pending">Belum Submit</option>
+                </select>
+              </div>
+
+              <div class="table-wrapper">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>No</th>
+                      <th>NIS</th>
+                      <th>Nama</th>
+                      <th>Kelas</th>
+                      <th>Jurusan</th>
+                      <th>Tempat PKL</th>
+                      <th>Status</th>
+                      <th>Portofolio</th>
+                    </tr>
+                  </thead>
+                  <tbody id="siswaTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="siswaSection" class="dashboard-view hidden">
+          <div class="dashboard-card">
+            <div class="dashboard-card-header">
+              <div class="card-heading">
+                <h2>Data Siswa</h2>
+                <p>Daftar lengkap siswa yang terdaftar di sistem</p>
+              </div>
+            </div>
+            <div class="dashboard-card-body">
+              <div id="siswaSectionTable"></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="portofolioSection" class="dashboard-view hidden">
+          <div class="dashboard-card">
+            <div class="dashboard-card-header">
+              <div class="card-heading">
+                <h2>Portofolio Siswa</h2>
+                <p>Status pengiriman portofolio</p>
+              </div>
+            </div>
+            <div class="dashboard-card-body">
+              <div id="portfolioStatusList" class="portfolio-status-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="progressSection" class="dashboard-view hidden">
+          <div class="dashboard-card">
+            <div class="dashboard-card-header">
+              <div class="card-heading">
+                <h2>Progress Pengiriman</h2>
+                <p>Progres pengumpulan portofolio siswa</p>
+              </div>
+            </div>
+            <div class="dashboard-card-body">
+              <div id="progressList" class="progress-list"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>
