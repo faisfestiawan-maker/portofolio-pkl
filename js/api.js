@@ -303,6 +303,10 @@ async function apiPost(
 // TAMBAHKAN SESSION TOKEN UNTUK ADMIN
 // ======================================
 
+// ======================================
+// OTOMATIS MENAMBAHKAN SESSION TOKEN ADMIN
+// ======================================
+
 const adminActions = [
     "adminGetMasterData",
     "adminSaveGuru",
@@ -311,188 +315,51 @@ const adminActions = [
     "adminSavePenugasan"
 ];
 
-if (adminActions.includes(action.trim())) {
-    let session;
+const currentAction = action.trim();
+
+if (adminActions.includes(currentAction)) {
+
+    let session = null;
 
     try {
-        const savedSession = sessionStorage.getItem("guru_session");
-        session = savedSession ? JSON.parse(savedSession) : null;
-    } catch (error) {
-        throw new Error("Data session tidak valid. Silakan login ulang.");
-    }
+        const savedSession =
+            sessionStorage.getItem("guru_session");
 
-    if (!session || !session.sessionToken) {
-        throw new Error("Token session admin tidak ditemukan. Silakan login ulang.");
-    }
-
-    cleanPayload.sessionToken = session.sessionToken;
-}
-
-
-    // Hapus action dari payload
-    // karena action akan ditambahkan oleh apiPost()
-    delete cleanPayload.action;
-
-
-    const requestData =
-        new URLSearchParams();
-
-
-    // Tambahkan action hanya satu kali
-    requestData.append(
-        "action",
-        action.trim()
-    );
-
-
-    // Tambahkan data payload lainnya
-    Object.keys(
-        cleanPayload
-    ).forEach(
-        function(key) {
-
-            const value =
-                cleanPayload[key];
-
-
-            if (
-                value !== undefined &&
-                value !== null
-            ) {
-
-                if (
-                    typeof value === "object"
-                ) {
-
-                    requestData.append(
-                        key,
-                        JSON.stringify(
-                            value
-                        )
-                    );
-
-                } else {
-
-                    requestData.append(
-                        key,
-                        String(
-                            value
-                        )
-                    );
-
-                }
-
-            }
-
-        }
-    );
-
-
-    console.log(
-        "apiPost action:",
-        action
-    );
-
-
-    console.log(
-        "apiPost payload:",
-        cleanPayload
-    );
-
-
-    console.log(
-        "Data POST yang dikirim:",
-        requestData.toString()
-    );
-
-
-    const requestOptions = {
-
-        method: "POST",
-
-        mode: "cors",
-
-        cache: "no-store",
-
-        ...options,
-
-        headers: {
-
-            "Content-Type":
-                "application/x-www-form-urlencoded;charset=UTF-8",
-
-            ...(options.headers || {})
-
-        },
-
-        body:
-            requestData.toString()
-
-    };
-
-
-    try {
-
-        const response =
-            await fetch(
-                API_URL,
-                requestOptions
-            );
-
-
-        if (
-            !response.ok
-        ) {
-
-            throw new Error(
-                "Request gagal dengan status " +
-                response.status
-            );
-
-        }
-
-
-        const text =
-            await response.text();
-
-
-        console.log(
-            "API response:",
-            text
-        );
-
-
-        try {
-
-            return JSON.parse(
-                text
-            );
-
-        } catch (parseError) {
-
-            return {
-
-                success: false,
-
-                message:
-                    text ||
-                    "Respons server tidak valid."
-
-            };
-
-        }
-
+        session = savedSession
+            ? JSON.parse(savedSession)
+            : null;
 
     } catch (error) {
 
-        console.error(
-            "apiPost error:",
-            error
+        throw new Error(
+            "Data session tidak valid. Silakan login ulang."
         );
 
-        throw error;
+    }
+
+    if (
+        !session ||
+        !session.sessionToken
+    ) {
+
+        throw new Error(
+            "Token session admin tidak ditemukan. Silakan login ulang."
+        );
 
     }
+
+    if (
+        String(session.role).trim().toLowerCase() !== "admin"
+    ) {
+
+        throw new Error(
+            "Akses ditolak. Akun bukan Administrator."
+        );
+
+    }
+
+    cleanPayload.sessionToken =
+        session.sessionToken;
 
 }
 
