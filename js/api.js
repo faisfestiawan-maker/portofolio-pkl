@@ -271,6 +271,11 @@ function apiGet(action, params = {}) {
    POST REQUEST
 ========================================================= */
 
+
+/* =========================================================
+   POST REQUEST
+========================================================= */
+
 async function apiPost(
     action,
     payload = {},
@@ -279,90 +284,132 @@ async function apiPost(
 
     validateApiUrl();
 
-
-    // Pastikan action valid
-    if (
-        !action ||
-        typeof action !== "string"
-    ) {
-
-        throw new Error(
-            "Action API tidak valid."
-        );
-
+    if (!action || typeof action !== "string") {
+        throw new Error("Action API tidak valid.");
     }
 
+    const currentAction = action.trim();
 
-    // Salin payload agar tidak mengubah
-    // object asli yang digunakan di luar fungsi
-    const cleanPayload = {
-        ...payload
-    };
+    // Salin payload agar data asli tidak berubah
+    const cleanPayload = { ...payload };
 
-// ======================================
-// TAMBAHKAN SESSION TOKEN UNTUK ADMIN
-// ======================================
+    // Daftar action khusus administrator
+    const adminActions = [
+        "adminGetMasterData",
+        "adminSaveGuru",
+        "adminSaveMapel",
+        "adminSaveKelas",
+        "adminSavePenugasan"
+    ];
 
-// ======================================
-// OTOMATIS MENAMBAHKAN SESSION TOKEN ADMIN
-// ======================================
+    // Tambahkan session token secara otomatis
+    if (adminActions.includes(currentAction)) {
 
-const adminActions = [
-    "adminGetMasterData",
-    "adminSaveGuru",
-    "adminSaveMapel",
-    "adminSaveKelas",
-    "adminSavePenugasan"
-];
+        let session = null;
 
-const currentAction = action.trim();
+        try {
+            const savedSession =
+                sessionStorage.getItem("guru_session");
 
-if (adminActions.includes(currentAction)) {
+            session = savedSession
+                ? JSON.parse(savedSession)
+                : null;
 
-    let session = null;
+        } catch (error) {
+            throw new Error(
+                "Data session tidak valid. Silakan login ulang."
+            );
+        }
+
+        if (!session || !session.sessionToken) {
+            throw new Error(
+                "Token session admin tidak ditemukan. Silakan login ulang."
+            );
+        }
+
+        if (
+            String(session.role).trim().toLowerCase() !== "admin"
+        ) {
+            throw new Error(
+                "Akses ditolak. Akun bukan Administrator."
+            );
+        }
+
+        cleanPayload.sessionToken = session.sessionToken;
+    }
+
+    // Siapkan parameter POST
+    const params = new URLSearchParams();
+
+    params.append("action", currentAction);
+
+    Object.keys(cleanPayload).forEach(function (key) {
+
+        const value = cleanPayload[key];
+
+        if (value !== undefined && value !== null) {
+
+            params.append(
+                key,
+                typeof value === "object"
+                    ? JSON.stringify(value)
+                    : String(value)
+            );
+        }
+    });
 
     try {
-        const savedSession =
-            sessionStorage.getItem("guru_session");
 
-        session = savedSession
-            ? JSON.parse(savedSession)
-            : null;
+        // Kirim request ke Google Apps Script
+        const response = await fetch(API_URL, {
+            method: "POST",
+            headers: {
+                "Content-Type":
+                    "application/x-www-form-urlencoded;charset=UTF-8"
+            },
+            body: params.toString(),
+            redirect: "follow"
+        });
+
+        if (!response.ok) {
+            throw new Error(
+                "HTTP Error: " + response.status
+            );
+        }
+
+        // Baca respons server
+        const responseText = await response.text();
+
+        let result;
+
+        try {
+            result = JSON.parse(responseText);
+        } catch (error) {
+            console.error(
+                "Respons server bukan JSON:",
+                responseText
+            );
+
+            throw new Error(
+                "Format respons dari server tidak valid."
+            );
+        }
+
+        // Kembalikan hasil ke login.js atau pemanggil lainnya
+        return result;
 
     } catch (error) {
 
-        throw new Error(
-            "Data session tidak valid. Silakan login ulang."
+        console.error(
+            "apiPost error:",
+            currentAction,
+            error
         );
 
+        throw error;
     }
-
-    if (
-        !session ||
-        !session.sessionToken
-    ) {
-
-        throw new Error(
-            "Token session admin tidak ditemukan. Silakan login ulang."
-        );
-
-    }
-
-    if (
-        String(session.role).trim().toLowerCase() !== "admin"
-    ) {
-
-        throw new Error(
-            "Akses ditolak. Akun bukan Administrator."
-        );
-
-    }
-
-    cleanPayload.sessionToken =
-        session.sessionToken;
-
 }
-}
+
 
 /* =========================================================
    GET DATA SISWA
