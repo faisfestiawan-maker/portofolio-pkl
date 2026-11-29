@@ -299,7 +299,12 @@ async function apiPost(
         "adminSaveGuru",
         "adminSaveMapel",
         "adminSaveKelas",
-        "adminSavePenugasan"
+        "adminSavePenugasan",
+        "adminGetSiswa",
+        "adminSaveSiswa",
+        "adminImportSiswa",
+        "adminResetGuruPassword",
+        "getAllSiswa"
     ];
 
     // Tambahkan session token secara otomatis
@@ -336,6 +341,18 @@ async function apiPost(
         }
 
         cleanPayload.sessionToken = session.sessionToken;
+    }
+
+    // Aksi yang boleh dipakai semua guru: kirim token jika ada
+    if (!adminActions.includes(currentAction) && currentAction === "getDashboardGuru") {
+        try {
+            const savedGuru = JSON.parse(sessionStorage.getItem("guru_session") || "null");
+            if (savedGuru && savedGuru.sessionToken) {
+                cleanPayload.sessionToken = savedGuru.sessionToken;
+            }
+        } catch (error) {
+            // sesi rusak: biarkan server menolak
+        }
     }
 
     // Siapkan parameter POST
