@@ -1,0 +1,520 @@
+/**
+ * =========================================================
+ * PORTOFOLIO PKL
+ * API CLIENT
+ * =========================================================
+ *
+ * File ini menangani komunikasi antara:
+ *
+ * GitHub Pages
+ *       ↓
+ * Google Apps Script Web App
+ *
+ * Untuk GET kita menggunakan JSONP agar tidak
+ * terkendala CORS pada Google Apps Script.
+ */
+
+
+/* =========================================================
+   KONFIGURASI API
+========================================================= */
+
+/*
+ * GANTI URL DI BAWAH INI DENGAN URL WEB APP
+ * GOOGLE APPS SCRIPT ANDA.
+ *
+ * Contoh:
+ *
+ * https://script.google.com/macros/s/XXXXXXXXXXXX/exec
+ */
+
+const API_URL =
+    "https://script.google.com/macros/s/AKfycbwWQy58CPmLp6Oy5s0b2Ki5X6TDiAgqxqAd9SV-5dN33sWoy4dyPmnR26xeaxqm8x-LvA/exec";
+
+const PLACEHOLDER_API_URL =
+    "https://script.google.com/macros/s/XXXXXXXXXXXX/exec";
+
+
+/* =========================================================
+   CEK URL API
+========================================================= */
+
+function validateApiUrl() {
+
+    const configuredUrl =
+        String(API_URL || "").trim();
+
+    if (
+        !configuredUrl ||
+        configuredUrl === PLACEHOLDER_API_URL ||
+        configuredUrl.includes("XXXXXXXXXXXX")
+    ) {
+
+        console.error(
+            "API_URL belum dikonfigurasi."
+        );
+
+        throw new Error(
+            "URL Google Apps Script belum dikonfigurasi."
+        );
+
+    }
+
+}
+
+
+/* =========================================================
+   JSONP REQUEST
+========================================================= */
+
+/**
+ * Mengirim GET request menggunakan JSONP.
+ *
+ * Contoh:
+ *
+ * apiGet("getSiswa", {
+ *     nis: "12345"
+ * });
+ *
+ */
+
+function apiGet(action, params = {}) {
+
+    return new Promise(
+        function (resolve, reject) {
+
+            try {
+
+                validateApiUrl();
+
+
+                /*
+                 * Membuat nama callback unik
+                 */
+                const callbackName =
+                    "pklCallback_" +
+                    Date.now() +
+                    "_" +
+                    Math.floor(
+                        Math.random() * 100000
+                    );
+
+
+                /*
+                 * Membuat element script
+                 */
+                const script =
+                    document.createElement("script");
+
+
+                /*
+                 * Timeout request
+                 */
+                const timeout =
+                    setTimeout(
+                        function () {
+
+                            cleanup();
+
+                            reject(
+                                new Error(
+                                    "Request API timeout."
+                                )
+                            );
+
+                        },
+                        15000
+                    );
+
+
+                /*
+                 * Membersihkan callback dan script
+                 */
+                function cleanup() {
+
+                    clearTimeout(timeout);
+
+
+                    if (
+                        window[callbackName]
+                    ) {
+
+                        delete window[
+                            callbackName
+                        ];
+
+                    }
+
+
+                    if (
+                        script &&
+                        script.parentNode
+                    ) {
+
+                        script.parentNode.removeChild(
+                            script
+                        );
+
+                    }
+
+                }
+
+
+                /*
+                 * Callback JSONP
+                 */
+                window[callbackName] =
+                    function (data) {
+
+                        cleanup();
+
+                        resolve(data);
+
+                    };
+
+
+                /*
+                 * URL parameter
+                 */
+                const query =
+                    new URLSearchParams();
+
+
+                query.append(
+                    "action",
+                    action
+                );
+
+
+                /*
+                 * Tambahkan parameter lainnya
+                 */
+                Object.keys(params)
+                    .forEach(
+                        function (key) {
+
+                            const value =
+                                params[key];
+
+
+                            if (
+                                value !== undefined &&
+                                value !== null
+                            ) {
+
+                                query.append(
+                                    key,
+                                    value
+                                );
+
+                            }
+
+                        }
+                    );
+
+
+                /*
+                 * Tambahkan callback
+                 */
+                query.append(
+                    "callback",
+                    callbackName
+                );
+
+
+                /*
+                 * URL lengkap
+                 */
+                script.src =
+                    API_URL +
+                    "?" +
+                    query.toString();
+
+
+                /*
+                 * Jika script gagal dimuat
+                 */
+                script.onerror =
+                    function () {
+
+                        cleanup();
+
+                        reject(
+                            new Error(
+                                "Tidak dapat menghubungi Google Apps Script."
+                            )
+                        );
+
+                    };
+
+
+                /*
+                 * Masukkan script ke halaman
+                 */
+                document.body.appendChild(
+                    script
+                );
+
+            } catch (error) {
+
+                reject(error);
+
+            }
+
+        }
+    );
+
+}
+
+
+/* =========================================================
+   POST REQUEST
+========================================================= */
+
+async function apiPost(
+    action,
+    payload = {},
+    options = {}
+) {
+
+    validateApiUrl();
+
+
+    // Pastikan action valid
+    if (
+        !action ||
+        typeof action !== "string"
+    ) {
+
+        throw new Error(
+            "Action API tidak valid."
+        );
+
+    }
+
+
+    // Salin payload agar tidak mengubah
+    // object asli yang digunakan di luar fungsi
+    const cleanPayload = {
+        ...payload
+    };
+
+// ======================================
+// TAMBAHKAN SESSION TOKEN UNTUK ADMIN
+// ======================================
+
+// ======================================
+// OTOMATIS MENAMBAHKAN SESSION TOKEN ADMIN
+// ======================================
+
+const adminActions = [
+    "adminGetMasterData",
+    "adminSaveGuru",
+    "adminSaveMapel",
+    "adminSaveKelas",
+    "adminSavePenugasan"
+];
+
+const currentAction = action.trim();
+
+if (adminActions.includes(currentAction)) {
+
+    let session = null;
+
+    try {
+        const savedSession =
+            sessionStorage.getItem("guru_session");
+
+        session = savedSession
+            ? JSON.parse(savedSession)
+            : null;
+
+    } catch (error) {
+
+        throw new Error(
+            "Data session tidak valid. Silakan login ulang."
+        );
+
+    }
+
+    if (
+        !session ||
+        !session.sessionToken
+    ) {
+
+        throw new Error(
+            "Token session admin tidak ditemukan. Silakan login ulang."
+        );
+
+    }
+
+    if (
+        String(session.role).trim().toLowerCase() !== "admin"
+    ) {
+
+        throw new Error(
+            "Akses ditolak. Akun bukan Administrator."
+        );
+
+    }
+
+    cleanPayload.sessionToken =
+        session.sessionToken;
+
+}
+
+/* =========================================================
+   GET DATA SISWA
+========================================================= */
+
+/**
+ * Mengambil data siswa berdasarkan NIS.
+ *
+ * @param {string} nis
+ * @returns {Promise}
+ */
+
+async function getSiswa(nis) {
+
+    if (!nis) {
+        return {
+            success: false,
+            message: "NIS belum dimasukkan."
+        };
+    }
+
+    nis = String(nis).trim();
+
+    if (!nis) {
+        return {
+            success: false,
+            message: "NIS belum dimasukkan."
+        };
+    }
+
+    try {
+
+        const result = await apiPost(
+            "getSiswa",
+            {
+                nis: nis
+            }
+        );
+
+        return result;
+
+    } catch (error) {
+
+        console.error(
+            "getSiswa error:",
+            error
+        );
+
+        return {
+            success: false,
+            message:
+                error.message ||
+                "Terjadi kesalahan saat mengambil data siswa."
+        };
+    }
+}
+
+
+/* =========================================================
+   TEST API
+========================================================= */
+
+/**
+ * Menguji apakah Apps Script dapat dihubungi.
+ */
+
+async function testApi() {
+
+    try {
+
+        const result =
+            await apiGet(
+                "test"
+            );
+
+
+        return result;
+
+    } catch (error) {
+
+        console.error(
+            "testApi error:",
+            error
+        );
+
+
+        return {
+
+            success: false,
+
+            message:
+                error.message ||
+                "API tidak dapat dihubungi."
+
+        };
+
+    }
+
+}
+
+
+/* =========================================================
+   GET SEMUA SISWA
+========================================================= */
+
+/**
+ * Nantinya digunakan dashboard guru.
+ */
+
+async function getAllSiswa() {
+    try {
+        return await apiPost(
+            "getAllSiswa",
+            {}
+        );
+    } catch (error) {
+        console.error(
+            "getAllSiswa error:",
+            error
+        );
+
+        throw error;
+    }
+}
+
+
+/* =========================================================
+   UTILITAS
+========================================================= */
+
+/**
+ * Mengecek apakah API tersedia.
+ */
+
+async function checkApiConnection() {
+
+    try {
+
+        const result =
+            await testApi();
+
+
+        return (
+            result &&
+            result.success === true
+        );
+
+    } catch (error) {
+
+        console.error(error);
+
+        return false;
+
+    }
+
+}
