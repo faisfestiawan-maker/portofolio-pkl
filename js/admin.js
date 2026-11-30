@@ -67,7 +67,10 @@
   async function call(action, payload) {
     const result = await apiPost(action, payload || {});
     if (!result || result.success !== true) {
-      const message = (result && result.message) || "Permintaan gagal.";
+      let message = (result && result.message) || "Permintaan gagal.";
+      if (/^action tidak dikenal/i.test(message)) {
+        message += ". Backend Apps Script belum diperbarui: salin Code.gs dan AdminTambahan.gs terbaru, lalu Deploy > Manage deployments > Edit > New version.";
+      }
       if (/sesi/i.test(message)) {
         clearGuruSession();
         toast(message, "error");
@@ -604,8 +607,8 @@
 
     async function loadAll() {
       try {
-        const [m, s] = await Promise.all([loadMaster(), call("adminGetSiswa")]);
-        kelasList = m.kelas;
+        kelasList = (await loadMaster()).kelas;
+        const s = await call("adminGetSiswa");
         siswa = s.data.siswa.sort(function (a, b) {
           return a.kelas.localeCompare(b.kelas, "id", { numeric: true }) || a.nama.localeCompare(b.nama, "id");
         });
@@ -620,9 +623,12 @@
       }
     }
 
-    function openForm(row) {
+    async function openForm(row) {
+      if (!kelasList.length) {
+        try { kelasList = (await loadMaster()).kelas; } catch (e) { toast("Gagal memuat daftar kelas: " + e.message, "error"); return; }
+      }
       const aktif = kelasList.filter(function (k) { return norm(k.status) === "aktif"; });
-      if (!aktif.length) { toast("Tambahkan kelas terlebih dahulu di menu Kelas.", "error"); return; }
+      if (!aktif.length) { toast("Belum ada kelas aktif. Tambahkan dulu di menu Kelas.", "error"); return; }
       const current = row ? aktif.filter(function (k) { return norm(k.nama) === norm(row.kelas) && norm(k.jurusan) === norm(row.jurusan); })[0] : null;
       formModal({
         title: row ? "Ubah Siswa" : "Tambah Siswa",
