@@ -217,9 +217,31 @@
     });
   }
 
-  function confirmModal(title, message, confirmText, onConfirm) {
-    return openModal({ title: title, body: '<p class="muted">' + message + "</p>", confirmText: confirmText, onConfirm: onConfirm, width: 440 });
+  function confirmModal(title, message, confirmText, onConfirm, danger) {
+    const m = openModal({ title: title, body: '<p class="muted">' + message + "</p>", confirmText: confirmText, onConfirm: onConfirm, width: 440 });
+    if (danger) {
+      const b = m.el.querySelector("[data-confirm]");
+      b.classList.remove("btn-primary");
+      b.classList.add("btn-danger");
+    }
+    return m;
   }
+
+  function askDelete(o) {
+    confirmModal(
+      "Hapus " + o.what,
+      "Hapus <strong>" + esc(o.name) + "</strong>? Tindakan ini tidak dapat dibatalkan.",
+      "Hapus",
+      async function () {
+        const r = await call(o.action, o.payload);
+        toast(r.message, "success");
+        o.done();
+      },
+      true
+    );
+  }
+
+  const DELETE_ACTION = { act: "delete", icon: "fa-trash", title: "Hapus", danger: true };
 
   function showCredential(o) {
     const m = openModal({
@@ -276,7 +298,7 @@
     function actionsFor(r, i) {
       const acts = [{ act: "edit", icon: "fa-pen", title: "Ubah" }].concat(cfg.extraActions ? cfg.extraActions(r) : []);
       return acts.map(function (a) {
-        return '<button type="button" class="table-action" data-act="' + a.act + '" data-i="' + i + '" title="' + esc(a.title) + '" aria-label="' + esc(a.title) + '"><i class="fa-solid ' + a.icon + '"></i></button>';
+        return '<button type="button" class="table-action' + (a.danger ? " danger" : "") + '" data-act="' + a.act + '" data-i="' + i + '" title="' + esc(a.title) + '" aria-label="' + esc(a.title) + '"><i class="fa-solid ' + a.icon + '"></i></button>';
       }).join("");
     }
 
@@ -388,7 +410,11 @@
       searchText: function (r) { return r.nama + " " + r.jurusan; },
       load: async function () { master = await loadMaster(); return master.mapel; },
       onAdd: function (reload) { openForm(null, reload); },
-      onAction: function (act, row, reload) { if (act === "edit") openForm(row, reload); }
+      extraActions: function () { return [DELETE_ACTION]; },
+      onAction: function (act, row, reload) {
+        if (act === "edit") return openForm(row, reload);
+        if (act === "delete") askDelete({ what: "mata pelajaran", name: row.nama, action: "adminDeleteMapel", payload: { id: row.id }, done: reload });
+      }
     });
   }
 
@@ -433,11 +459,15 @@
         { label: "Status", render: function (r) { return badge(r.status); } }
       ],
       searchText: function (r) { return r.nama + " " + r.email + " " + r.jurusan; },
-      extraActions: function () { return [{ act: "reset", icon: "fa-key", title: "Reset password" }]; },
+      extraActions: function (r) {
+        const own = norm(r.email) === norm(session.email);
+        return [{ act: "reset", icon: "fa-key", title: "Reset password" }].concat(own ? [] : [DELETE_ACTION]);
+      },
       load: async function () { master = await loadMaster(); return master.guru; },
       onAdd: function (reload) { openForm(null, reload); },
       onAction: function (act, row, reload) {
         if (act === "edit") return openForm(row, reload);
+        if (act === "delete") return askDelete({ what: "guru", name: row.nama, action: "adminDeleteGuru", payload: { id: row.id }, done: reload });
         if (act === "reset") {
           confirmModal(
             "Reset password",
@@ -530,7 +560,11 @@
         });
       },
       onAdd: function (reload) { openForm(null, reload); },
-      onAction: function (act, row, reload) { if (act === "edit") openForm(row, reload); }
+      extraActions: function () { return [DELETE_ACTION]; },
+      onAction: function (act, row, reload) {
+        if (act === "edit") return openForm(row, reload);
+        if (act === "delete") askDelete({ what: "penugasan", name: row.guruNama + " - " + row.mapelNama + " (" + row.kelasNama + ")", action: "adminDeletePenugasan", payload: { id: row.id }, done: reload });
+      }
     });
   }
 
@@ -593,7 +627,8 @@
         ? slice.map(function (s, i) {
             return "<tr><td>" + (start + i + 1) + "</td><td>" + esc(s.nis) + "</td><td><strong>" + esc(s.nama) + "</strong></td><td>" +
               esc(s.kelas) + "</td><td>" + esc(s.jurusan) + '</td><td><div class="table-actions">' +
-              '<button type="button" class="table-action" data-i="' + (start + i) + '" title="Ubah" aria-label="Ubah"><i class="fa-solid fa-pen"></i></button></div></td></tr>';
+              '<button type="button" class="table-action" data-act="edit" data-i="' + (start + i) + '" title="Ubah" aria-label="Ubah"><i class="fa-solid fa-pen"></i></button>' +
+              '<button type="button" class="table-action danger" data-act="delete" data-i="' + (start + i) + '" title="Hapus" aria-label="Hapus"><i class="fa-solid fa-trash"></i></button></div></td></tr>';
           }).join("")
         : '<tr><td colspan="6" class="empty-row">' + (siswa.length ? "Tidak ada hasil." : "Belum ada siswa. Import dari Excel atau tambah satu per satu.") + "</td></tr>";
 
@@ -649,8 +684,14 @@
     $("filterKelas").addEventListener("change", function () { pageNo = 1; drawList(); });
     $("btnAdd").addEventListener("click", function () { openForm(null); });
     $("siswaBody").addEventListener("click", function (e) {
-      const b = e.target.closest("[data-i]");
-      if (b) openForm(view[Number(b.dataset.i)]);
+      const b = e.target.closest("[data-act]");
+      if (!b) return;
+      const row = view[Number(b.dataset.i)];
+      if (b.dataset.act === "delete") {
+        askDelete({ what: "siswa", name: row.nama + " (NIS " + row.nis + ")", action: "adminDeleteSiswa", payload: { nis: row.nis }, done: loadAll });
+      } else {
+        openForm(row);
+      }
     });
     $("pager").addEventListener("click", function (e) {
       const b = e.target.closest("[data-page]");

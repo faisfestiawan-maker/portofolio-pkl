@@ -304,6 +304,10 @@ async function apiPost(
         "adminSaveSiswa",
         "adminImportSiswa",
         "adminResetGuruPassword",
+        "adminDeleteSiswa",
+        "adminDeleteGuru",
+        "adminDeleteMapel",
+        "adminDeletePenugasan",
         "getAllSiswa"
     ];
 
