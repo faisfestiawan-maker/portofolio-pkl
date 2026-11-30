@@ -52,7 +52,8 @@
 .credential-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* Import */
-.import-steps { margin: 0 0 18px; padding-left: 20px; color: var(--text-secondary); font-size: 13px; line-height: 1.8; }
+.import-steps li { display: list-item; }
+.import-steps { list-style: decimal; margin: 0 0 18px; padding-left: 20px; color: var(--text-secondary); font-size: 13px; line-height: 1.8; }
 .dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 28px 16px; text-align: center; cursor: pointer; border: 1.5px dashed #cbd5e1; border-radius: var(--radius-lg); background: #f8fafc; color: var(--text-secondary); transition: border-color .2s, background .2s; }
 .dropzone:hover, .dropzone.dragover { border-color: var(--primary); background: var(--primary-light); }
 .dropzone i { font-size: 26px; color: var(--success); }
