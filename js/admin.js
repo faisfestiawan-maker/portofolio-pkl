@@ -471,7 +471,8 @@
         if (act === "reset") {
           confirmModal(
             "Reset password",
-            "Password lama <strong>" + esc(row.nama) + "</strong> tidak akan berlaku lagi dan password baru dibuat otomatis. Lanjutkan?",
+            "Password lama <strong>" + esc(row.nama) + "</strong> tidak akan berlaku lagi dan password baru dibuat otomatis. " +
+            (norm(row.email) === norm(session.email) ? "<strong>Ini akun Anda sendiri:</strong> salin password baru sebelum menutup jendela berikutnya, atau Anda tidak bisa login lagi. " : "") + "Lanjutkan?",
             "Reset password",
             async function () {
               const r = await call("adminResetGuruPassword", { id: row.id });

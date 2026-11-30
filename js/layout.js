@@ -15,7 +15,9 @@ const PKLLayout = (function () {
     { type: "item", id: "siswa", label: "Siswa", icon: "fa-user-graduate", href: "admin-siswa.html", roles: ["admin"] },
     { type: "item", id: "guru", label: "Guru", icon: "fa-chalkboard-user", href: "admin-guru.html", roles: ["admin"] },
     { type: "item", id: "mapel", label: "Mata Pelajaran", icon: "fa-book", href: "admin-mapel.html", roles: ["admin"] },
-    { type: "item", id: "penugasan", label: "Penugasan Guru", icon: "fa-clipboard-list", href: "admin-penugasan.html", roles: ["admin"] }
+    { type: "item", id: "penugasan", label: "Penugasan Guru", icon: "fa-clipboard-list", href: "admin-penugasan.html", roles: ["admin"] },
+    { type: "section", label: "Akun", roles: ["admin", "guru"] },
+    { type: "item", id: "password", label: "Ganti Password", icon: "fa-key", href: "ganti-password.html", roles: ["admin", "guru"] }
   ];
 
   function esc(v) {

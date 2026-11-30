@@ -348,7 +348,7 @@ async function apiPost(
     }
 
     // Aksi yang boleh dipakai semua guru: kirim token jika ada
-    if (!adminActions.includes(currentAction) && currentAction === "getDashboardGuru") {
+    if (!adminActions.includes(currentAction) && (currentAction === "getDashboardGuru" || currentAction === "changePassword")) {
         try {
             const savedGuru = JSON.parse(sessionStorage.getItem("guru_session") || "null");
             if (savedGuru && savedGuru.sessionToken) {
