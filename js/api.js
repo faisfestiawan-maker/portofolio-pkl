@@ -308,6 +308,7 @@ async function apiPost(
         "adminDeleteGuru",
         "adminDeleteMapel",
         "adminDeletePenugasan",
+        "adminDeleteMany",
         "getAllSiswa"
     ];
 
@@ -348,11 +349,23 @@ async function apiPost(
     }
 
     // Aksi yang boleh dipakai semua guru: kirim token jika ada
-    if (!adminActions.includes(currentAction) && (currentAction === "getDashboardGuru" || currentAction === "changePassword")) {
+    if (!adminActions.includes(currentAction) && (currentAction === "getDashboardGuru" || currentAction === "changePassword" || /^guru[A-Z]/.test(currentAction))) {
         try {
             const savedGuru = JSON.parse(sessionStorage.getItem("guru_session") || "null");
             if (savedGuru && savedGuru.sessionToken) {
                 cleanPayload.sessionToken = savedGuru.sessionToken;
+            }
+        } catch (error) {
+            // sesi rusak: biarkan server menolak
+        }
+    }
+
+    // Aksi siswa: kirim token sesi siswa
+    if (/^siswa[A-Z]/.test(currentAction)) {
+        try {
+            const savedSiswa = JSON.parse(sessionStorage.getItem("pkl_student") || "null");
+            if (savedSiswa && savedSiswa.sessionToken) {
+                cleanPayload.sessionToken = savedSiswa.sessionToken;
             }
         } catch (error) {
             // sesi rusak: biarkan server menolak
@@ -488,6 +501,25 @@ async function getSiswa(nis) {
     }
 }
 
+
+/* =========================================================
+   LOGIN SISWA (NIS) - mengembalikan data siswa + token sesi
+========================================================= */
+async function loginSiswa(nis) {
+    nis = String(nis || "").trim();
+    if (!nis) {
+        return { success: false, message: "NIS belum dimasukkan." };
+    }
+    try {
+        return await apiPost("loginSiswa", { nis: nis });
+    } catch (error) {
+        console.error("loginSiswa error:", error);
+        return {
+            success: false,
+            message: error.message || "Terjadi kesalahan saat login."
+        };
+    }
+}
 
 /* =========================================================
    TEST API

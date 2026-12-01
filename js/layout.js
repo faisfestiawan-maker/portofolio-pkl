@@ -8,8 +8,14 @@ const PKLLayout = (function () {
   "use strict";
 
   const MENU = [
+    { type: "section", label: "Menu", roles: ["siswa"] },
+    { type: "item", id: "ringkasan", label: "Ringkasan Akademik", icon: "fa-chart-simple", href: "siswa-ringkasan.html", roles: ["siswa"] },
+    { type: "item", id: "portofolio", label: "Portofolio PKL", icon: "fa-folder-open", href: "siswa.html", roles: ["siswa"] },
     { type: "section", label: "Menu", roles: ["admin", "guru"] },
     { type: "item", id: "dashboard", label: "Dashboard", icon: "fa-gauge-high", href: "dashboard.html", roles: ["admin", "guru"] },
+    { type: "section", label: "Mengajar", roles: ["admin", "guru"] },
+    { type: "item", id: "presensi", label: "Presensi & Jurnal", icon: "fa-clipboard-user", href: "presensi.html", roles: ["admin", "guru"] },
+    { type: "item", id: "tugas", label: "Tugas Siswa", icon: "fa-file-pen", href: "tugas.html", roles: ["admin", "guru"] },
     { type: "section", label: "Data Master", roles: ["admin"] },
     { type: "item", id: "kelas", label: "Kelas", icon: "fa-school", href: "admin-kelas.html", roles: ["admin"] },
     { type: "item", id: "siswa", label: "Siswa", icon: "fa-user-graduate", href: "admin-siswa.html", roles: ["admin"] },
@@ -45,6 +51,12 @@ const PKLLayout = (function () {
   }
 
   function logout() {
+    const wasStudent = !!sessionStorage.getItem("pkl_student");
+    if (wasStudent && typeof apiPost === "function") {
+      // beri tahu server agar token dicabut; tidak menunggu hasilnya
+      try { apiPost("siswaLogout", {}).catch(function () {}); } catch (e) { /* abaikan */ }
+    }
+    sessionStorage.removeItem("pkl_student");
     if (typeof clearGuruSession === "function") clearGuruSession();
     window.location.href = "index.html";
   }
@@ -62,10 +74,12 @@ const PKLLayout = (function () {
 
   /** Dipakai halaman admin: membangun seluruh kerangka dan mengembalikan wadah isi. */
   function mount(opts) {
-    const s = Auth.session() || {};
-    const role = currentRole();
+    const student = opts.student ? Auth.studentSession() : null;
+    const s = student || Auth.session() || {};
+    const role = student ? "siswa" : currentRole();
     const app = document.getElementById("app");
     const nama = s.nama || "Pengguna";
+    const roleLabel = student ? (s.kelas ? "Kelas " + s.kelas : "Siswa") : (role === "admin" ? "Administrator" : "Guru");
 
     app.innerHTML =
       '<div class="dashboard-layout">' +
@@ -77,7 +91,7 @@ const PKLLayout = (function () {
           '<nav class="sidebar-menu" aria-label="Menu utama">' + menuHtml(opts.active, role, false) + "</nav>" +
           '<div class="sidebar-footer"><div class="sidebar-user">' +
             '<div class="user-avatar">' + esc(nama.charAt(0).toUpperCase()) + "</div>" +
-            '<div class="user-info"><strong>' + esc(nama) + "</strong><span>" + (role === "admin" ? "Administrator" : "Guru") + "</span></div>" +
+            '<div class="user-info"><strong>' + esc(nama) + "</strong><span>" + esc(roleLabel) + "</span></div>" +
           "</div></div>" +
         "</aside>" +
         '<main class="dashboard-main">' +

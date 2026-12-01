@@ -23,64 +23,11 @@
 
   const root = PKLLayout.mount({ active: page, title: meta.title, subtitle: meta.subtitle });
 
+  const { esc, norm, unique, toast, call, copyText, openModal, fieldHtml, readForm, datalistHtml, formModal, confirmModal, askDelete } = UI;
+
   /* =========================================================
      UTILITAS
   ========================================================= */
-  function esc(v) {
-    return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-    });
-  }
-
-  function norm(v) {
-    return String(v == null ? "" : v).trim().toLowerCase().replace(/\s+/g, " ");
-  }
-
-  function unique(list) {
-    const seen = {};
-    return list.filter(function (v) {
-      const k = norm(v);
-      if (!k || seen[k]) return false;
-      seen[k] = true;
-      return true;
-    });
-  }
-
-  function toast(message, type) {
-    let box = document.getElementById("toastBox");
-    if (!box) {
-      box = document.createElement("div");
-      box.id = "toastBox";
-      box.className = "toast-box";
-      document.body.appendChild(box);
-    }
-    const t = document.createElement("div");
-    t.className = "toast " + (type || "info");
-    t.textContent = message;
-    box.appendChild(t);
-    setTimeout(function () {
-      t.classList.add("out");
-      setTimeout(function () { t.remove(); }, 300);
-    }, 4000);
-  }
-
-  async function call(action, payload) {
-    const result = await apiPost(action, payload || {});
-    if (!result || result.success !== true) {
-      let message = (result && result.message) || "Permintaan gagal.";
-      if (/^action tidak dikenal/i.test(message)) {
-        message += ". Backend Apps Script belum diperbarui: salin Code.gs dan AdminTambahan.gs terbaru, lalu Deploy > Manage deployments > Edit > New version.";
-      }
-      if (/sesi/i.test(message)) {
-        clearGuruSession();
-        toast(message, "error");
-        setTimeout(function () { window.location.replace("index.html"); }, 1200);
-      }
-      throw new Error(message);
-    }
-    return result;
-  }
-
   async function loadMaster() {
     const r = await call("adminGetMasterData");
     return r.data;
@@ -91,154 +38,15 @@
     return '<span class="status-badge ' + (s === "aktif" ? "success" : "warning") + '">' + esc(status || "-") + "</span>";
   }
 
-  function copyText(text) {
-    if (navigator.clipboard && window.isSecureContext) {
-      return navigator.clipboard.writeText(text);
-    }
-    return new Promise(function (resolve, reject) {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand("copy") ? resolve() : reject(new Error("copy gagal")); }
-      catch (e) { reject(e); }
-      finally { ta.remove(); }
-    });
-  }
-
   /* =========================================================
      MODAL & FORM
   ========================================================= */
-  function openModal(o) {
-    const el = document.createElement("div");
-    el.className = "modal";
-    el.innerHTML =
-      '<div class="modal-content" style="width:min(' + (o.width || 520) + 'px,100%)">' +
-        '<div class="modal-header"><h2>' + esc(o.title) + '</h2>' +
-        '<button type="button" class="modal-close" aria-label="Tutup">&times;</button></div>' +
-        '<div class="modal-body">' + o.body + '<p class="form-error hidden" data-error></p></div>' +
-        (o.hideFooter ? "" :
-          '<div class="modal-footer">' +
-          '<button type="button" class="btn btn-secondary" data-cancel>' + esc(o.cancelText || "Batal") + "</button>" +
-          '<button type="button" class="btn btn-primary" data-confirm>' + esc(o.confirmText || "Simpan") + "</button></div>") +
-      "</div>";
-    document.body.appendChild(el);
-
-    function close() {
-      document.removeEventListener("keydown", onKey);
-      el.remove();
-    }
-    function onKey(e) { if (e.key === "Escape") close(); }
-    document.addEventListener("keydown", onKey);
-
-    el.querySelector(".modal-close").addEventListener("click", close);
-    const cancel = el.querySelector("[data-cancel]");
-    if (cancel) cancel.addEventListener("click", close);
-    el.querySelectorAll("[data-close]").forEach(function (b) { b.addEventListener("click", close); });
-
-    const confirm = el.querySelector("[data-confirm]");
-    const errBox = el.querySelector("[data-error]");
-    if (confirm && o.onConfirm) {
-      confirm.addEventListener("click", async function () {
-        errBox.classList.add("hidden");
-        const label = confirm.textContent;
-        confirm.disabled = true;
-        confirm.textContent = "Memproses...";
-        try {
-          const keepOpen = await o.onConfirm(el);
-          if (keepOpen !== false) close();
-        } catch (e) {
-          errBox.textContent = e.message || "Terjadi kesalahan.";
-          errBox.classList.remove("hidden");
-        } finally {
-          confirm.disabled = false;
-          confirm.textContent = label;
-        }
-      });
-    }
-
-    const first = el.querySelector("input:not([readonly]), select");
-    if (first) first.focus();
-    return { el: el, close: close };
-  }
-
-  function fieldHtml(f) {
-    const id = "f_" + f.name;
-    let control;
-    if (f.type === "select") {
-      control = '<select id="' + id + '" name="' + f.name + '">' +
-        (f.options || []).map(function (o) {
-          return '<option value="' + esc(o.value) + '"' + (norm(o.value) === norm(f.value) ? " selected" : "") + ">" + esc(o.label) + "</option>";
-        }).join("") + "</select>";
-    } else {
-      control = '<input id="' + id + '" name="' + f.name + '" type="' + (f.type || "text") + '" value="' + esc(f.value || "") + '"' +
-        ' placeholder="' + esc(f.placeholder || "") + '"' + (f.readonly ? " readonly" : "") +
-        (f.list ? ' list="' + f.list + '"' : "") + ' autocomplete="off">';
-    }
-    return '<div class="form-group"><label for="' + id + '">' + esc(f.label) + "</label>" + control +
-      (f.hint ? '<small class="field-hint">' + esc(f.hint) + "</small>" : "") + "</div>";
-  }
-
-  function readForm(el) {
-    const values = {};
-    el.querySelectorAll("[name]").forEach(function (i) { values[i.name] = String(i.value || "").trim(); });
-    return values;
-  }
-
   /** Pilihan status; nilai lama yang tidak standar ikut ditampilkan agar tidak tertimpa diam-diam. */
   function statusField(row) {
     const opts = [{ value: "Aktif", label: "Aktif" }, { value: "Non Aktif", label: "Non Aktif" }];
     const cur = row && row.status ? String(row.status).trim() : "";
     if (cur && !opts.some(function (o) { return norm(o.value) === norm(cur); })) opts.push({ value: cur, label: cur });
     return { name: "status", label: "Status", type: "select", value: cur || "Aktif", options: opts };
-  }
-
-  function datalistHtml(id, items) {
-    return '<datalist id="' + id + '">' + items.map(function (v) { return '<option value="' + esc(v) + '">'; }).join("") + "</datalist>";
-  }
-
-  /** Form modal sederhana: fields + submit(values). */
-  function formModal(o) {
-    return openModal({
-      title: o.title,
-      confirmText: o.confirmText,
-      width: o.width,
-      body: (o.datalists || "") + o.fields.map(fieldHtml).join(""),
-      onConfirm: async function (el) {
-        const values = readForm(el);
-        for (let i = 0; i < o.fields.length; i++) {
-          const f = o.fields[i];
-          if (f.required && !values[f.name]) throw new Error(f.label + " wajib diisi.");
-        }
-        await o.submit(values);
-      }
-    });
-  }
-
-  function confirmModal(title, message, confirmText, onConfirm, danger) {
-    const m = openModal({ title: title, body: '<p class="muted">' + message + "</p>", confirmText: confirmText, onConfirm: onConfirm, width: 440 });
-    if (danger) {
-      const b = m.el.querySelector("[data-confirm]");
-      b.classList.remove("btn-primary");
-      b.classList.add("btn-danger");
-    }
-    return m;
-  }
-
-  function askDelete(o) {
-    confirmModal(
-      "Hapus " + o.what,
-      "Hapus <strong>" + esc(o.name) + "</strong>? Tindakan ini tidak dapat dibatalkan.",
-      "Hapus",
-      async function () {
-        const r = await call(o.action, o.payload);
-        toast(r.message, "success");
-        o.done();
-      },
-      true
-    );
   }
 
   const DELETE_ACTION = { act: "delete", icon: "fa-trash", title: "Hapus", danger: true };
@@ -277,23 +85,103 @@
   /* =========================================================
      HALAMAN DAFTAR GENERIK
   ========================================================= */
+  /* =========================================================
+     HAPUS MASSAL (PENANDA CENTANG)
+  ========================================================= */
+  function showFailures(what, failed) {
+    openModal({
+      title: "Sebagian " + what + " tidak dapat dihapus",
+      hideFooter: true,
+      width: 560,
+      body:
+        '<p class="muted">Data berikut dilewati agar riwayat tidak rusak. Ubah statusnya menjadi Non Aktif bila sudah tidak dipakai.</p>' +
+        '<div class="mini-table-wrap"><table class="mini-table"><thead><tr><th>Data</th><th>Alasan</th></tr></thead><tbody>' +
+        failed.map(function (f) { return "<tr><td>" + esc(f.name) + "</td><td>" + esc(f.message) + "</td></tr>"; }).join("") +
+        '</tbody></table></div><div class="credential-actions" style="margin-top:14px"><button type="button" class="btn btn-secondary" data-close>Tutup</button></div>'
+    });
+  }
+
+  function bulkDelete(o) {
+    const n = o.items.length;
+    const preview = o.items.slice(0, 5).map(function (i) { return esc(i.name); }).join(", ") + (n > 5 ? ", dan " + (n - 5) + " lainnya" : "");
+    confirmModal(
+      "Hapus " + n + " " + o.what,
+      "Hapus <strong>" + n + " " + esc(o.what) + "</strong> yang dipilih (" + preview + ")? Tindakan ini tidak dapat dibatalkan.",
+      "Hapus " + n,
+      async function () {
+        let deleted = 0;
+        let failed = [];
+        try {
+          for (let i = 0; i < o.items.length; i += 300) {
+            const ids = o.items.slice(i, i + 300).map(function (x) { return x.id; });
+            const r = await call("adminDeleteMany", { type: o.type, ids: ids });
+            deleted += r.data.deleted;
+            failed = failed.concat(r.data.failed);
+          }
+        } finally {
+          if (deleted) toast(deleted + " data dihapus" + (failed.length ? ", " + failed.length + " dilewati." : "."), failed.length ? "info" : "success");
+          o.done();
+        }
+        if (failed.length) showFailures(o.what, failed);
+      },
+      true
+    );
+  }
+
+  function bulkBarHtml() {
+    return '<div class="bulk-bar hidden" id="bulkBar"><span id="bulkCount"></span>' +
+      '<button type="button" class="btn btn-danger" id="btnBulkDelete"><i class="fa-solid fa-trash"></i> Hapus terpilih</button>' +
+      '<button type="button" class="btn btn-secondary" id="btnBulkClear">Batal pilih</button></div>';
+  }
+
+  function createSelection(onChange) {
+    const chosen = {};
+    return {
+      has: function (id) { return Object.prototype.hasOwnProperty.call(chosen, id); },
+      set: function (id, name, on) { if (on) chosen[id] = name; else delete chosen[id]; onChange(); },
+      clear: function () { Object.keys(chosen).forEach(function (k) { delete chosen[k]; }); onChange(); },
+      prune: function (valid) { Object.keys(chosen).forEach(function (k) { if (!valid[k]) delete chosen[k]; }); onChange(); },
+      items: function () { return Object.keys(chosen).map(function (id) { return { id: id, name: chosen[id] }; }); },
+      count: function () { return Object.keys(chosen).length; }
+    };
+  }
+
   function listPage(cfg) {
+    const bulk = cfg.bulk || null;
     root.innerHTML =
       '<div class="dashboard-card admin-page">' +
         '<div class="dashboard-card-header"><div class="card-heading"><h2>' + esc(cfg.heading) + "</h2><p>" + esc(cfg.description) + "</p></div>" +
         '<button type="button" class="btn btn-primary" id="btnAdd"><i class="fa-solid fa-plus"></i> ' + esc(cfg.addLabel) + "</button></div>" +
         '<div class="dashboard-card-body">' +
           '<div class="toolbar"><div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><input id="searchBox" type="text" placeholder="Cari..."></div></div>' +
-          '<div class="table-wrapper"><table class="data-table admin-table"><thead><tr><th>No</th>' +
+          (bulk ? bulkBarHtml() : "") +
+          '<div class="table-wrapper"><table class="data-table admin-table"><thead><tr>' +
+            (bulk ? '<th class="check-col"><input type="checkbox" id="checkAll" aria-label="Pilih semua"></th>' : "") + "<th>No</th>" +
             cfg.columns.map(function (c) { return "<th>" + esc(c.label) + "</th>"; }).join("") + "<th>Aksi</th></tr></thead>" +
           '<tbody id="listBody"></tbody></table></div>' +
         "</div></div>";
 
     const body = document.getElementById("listBody");
     const search = document.getElementById("searchBox");
-    const span = cfg.columns.length + 2;
+    const span = cfg.columns.length + 2 + (bulk ? 1 : 0);
     let rows = [];
     let view = [];
+
+    function selectable(r) { return bulk && (!bulk.canSelect || bulk.canSelect(r)); }
+
+    const selection = createSelection(function () { refreshBulk(); });
+
+    function refreshBulk() {
+      if (!bulk) return;
+      const n = selection.count();
+      document.getElementById("bulkBar").classList.toggle("hidden", n === 0);
+      document.getElementById("bulkCount").textContent = n + " dipilih";
+      const sel = view.filter(selectable);
+      const inView = sel.filter(function (r) { return selection.has(String(bulk.id(r))); }).length;
+      const all = document.getElementById("checkAll");
+      all.checked = sel.length > 0 && inView === sel.length;
+      all.indeterminate = inView > 0 && inView < sel.length;
+    }
 
     function actionsFor(r, i) {
       const acts = [{ act: "edit", icon: "fa-pen", title: "Ubah" }].concat(cfg.extraActions ? cfg.extraActions(r) : []);
@@ -307,17 +195,26 @@
       view = rows.filter(function (r) { return !q || norm(cfg.searchText(r)).indexOf(q) !== -1; });
       body.innerHTML = view.length
         ? view.map(function (r, i) {
-            return "<tr><td>" + (i + 1) + "</td>" +
+            const on = bulk && selectable(r) && selection.has(String(bulk.id(r)));
+            return "<tr" + (on ? ' class="selected"' : "") + ">" +
+              (bulk ? '<td class="check-col">' + (selectable(r) ? '<input type="checkbox" class="row-check" data-i="' + i + '"' + (on ? " checked" : "") + ' aria-label="Pilih baris ' + (i + 1) + '">' : "") + "</td>" : "") +
+              "<td>" + (i + 1) + "</td>" +
               cfg.columns.map(function (c) { return "<td>" + c.render(r) + "</td>"; }).join("") +
               '<td><div class="table-actions">' + actionsFor(r, i) + "</div></td></tr>";
           }).join("")
         : '<tr><td colspan="' + span + '" class="empty-row">' + (rows.length ? "Tidak ada hasil." : "Belum ada data.") + "</td></tr>";
+      refreshBulk();
     }
 
     async function reload() {
       body.innerHTML = '<tr><td colspan="' + span + '" class="empty-row">Memuat data...</td></tr>';
       try {
         rows = await cfg.load();
+        if (bulk) {
+          const valid = {};
+          rows.forEach(function (r) { valid[String(bulk.id(r))] = true; });
+          selection.prune(valid);
+        }
         draw();
       } catch (e) {
         body.innerHTML = '<tr><td colspan="' + span + '" class="empty-row">' + esc(e.message) + "</td></tr>";
@@ -331,6 +228,25 @@
       if (!btn) return;
       cfg.onAction(btn.dataset.act, view[Number(btn.dataset.i)], reload);
     });
+
+    if (bulk) {
+      body.addEventListener("change", function (e) {
+        const box = e.target.closest(".row-check");
+        if (!box) return;
+        const r = view[Number(box.dataset.i)];
+        selection.set(String(bulk.id(r)), bulk.name(r), box.checked);
+        box.closest("tr").classList.toggle("selected", box.checked);
+      });
+      document.getElementById("checkAll").addEventListener("change", function (e) {
+        const on = e.target.checked; // simpan dulu: refreshBulk mengubah kotak ini selama perulangan
+        view.filter(selectable).forEach(function (r) { selection.set(String(bulk.id(r)), bulk.name(r), on); });
+        draw();
+      });
+      document.getElementById("btnBulkClear").addEventListener("click", function () { selection.clear(); draw(); });
+      document.getElementById("btnBulkDelete").addEventListener("click", function () {
+        bulkDelete({ type: bulk.type, what: bulk.what, items: selection.items(), done: function () { selection.clear(); reload(); } });
+      });
+    }
 
     reload();
     return { reload: reload };
@@ -408,6 +324,7 @@
         { label: "Status", render: function (r) { return badge(r.status); } }
       ],
       searchText: function (r) { return r.nama + " " + r.jurusan; },
+      bulk: { type: "mapel", what: "mata pelajaran", id: function (r) { return r.id; }, name: function (r) { return r.nama; } },
       load: async function () { master = await loadMaster(); return master.mapel; },
       onAdd: function (reload) { openForm(null, reload); },
       extraActions: function () { return [DELETE_ACTION]; },
@@ -459,6 +376,7 @@
         { label: "Status", render: function (r) { return badge(r.status); } }
       ],
       searchText: function (r) { return r.nama + " " + r.email + " " + r.jurusan; },
+      bulk: { type: "guru", what: "guru", id: function (r) { return r.id; }, name: function (r) { return r.nama; }, canSelect: function (r) { return norm(r.email) !== norm(session.email); } },
       extraActions: function (r) {
         const own = norm(r.email) === norm(session.email);
         return [{ act: "reset", icon: "fa-key", title: "Reset password" }].concat(own ? [] : [DELETE_ACTION]);
@@ -548,6 +466,7 @@
         { label: "Status", render: function (r) { return badge(r.status); } }
       ],
       searchText: function (r) { return [r.guruNama, r.mapelNama, r.kelasNama, r.tahunPelajaran, r.semester].join(" "); },
+      bulk: { type: "penugasan", what: "penugasan", id: function (r) { return r.id; }, name: function (r) { return r.guruNama + " - " + r.mapelNama + " (" + r.kelasNama + ")"; } },
       load: async function () {
         master = await loadMaster();
         const byId = function (list) { const m = {}; list.forEach(function (x) { m[String(x.id)] = x; }); return m; };
@@ -580,6 +499,7 @@
     let view = [];
     let pageNo = 1;
     let parsedRows = [];
+    const selection = createSelection(function () { refreshBulk(); });
 
     root.innerHTML =
       '<div class="stack">' +
@@ -605,7 +525,8 @@
         '<div class="dashboard-card-body">' +
           '<div class="toolbar"><div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><input id="searchBox" type="text" placeholder="Cari NIS atau nama..."></div>' +
           '<select id="filterKelas" aria-label="Filter kelas"><option value="">Semua kelas</option></select></div>' +
-          '<div class="table-wrapper"><table class="data-table admin-table"><thead><tr><th>No</th><th>NIS</th><th>Nama</th><th>Kelas</th><th>Jurusan</th><th>Aksi</th></tr></thead>' +
+          bulkBarHtml() +
+          '<div class="table-wrapper"><table class="data-table admin-table"><thead><tr><th class="check-col"><input type="checkbox" id="checkAll" aria-label="Pilih semua"></th><th>No</th><th>NIS</th><th>Nama</th><th>Kelas</th><th>Jurusan</th><th>Aksi</th></tr></thead>' +
           '<tbody id="siswaBody"></tbody></table></div>' +
           '<div class="pager" id="pager"></div>' +
         "</div></div></div>";
@@ -626,19 +547,31 @@
 
       $("siswaBody").innerHTML = slice.length
         ? slice.map(function (s, i) {
-            return "<tr><td>" + (start + i + 1) + "</td><td>" + esc(s.nis) + "</td><td><strong>" + esc(s.nama) + "</strong></td><td>" +
+            const on = selection.has(s.nis);
+            return "<tr" + (on ? ' class="selected"' : "") + '><td class="check-col"><input type="checkbox" class="row-check" data-i="' + (start + i) + '"' + (on ? " checked" : "") + ' aria-label="Pilih ' + esc(s.nama) + '"></td><td>' + (start + i + 1) + "</td><td>" + esc(s.nis) + "</td><td><strong>" + esc(s.nama) + "</strong></td><td>" +
               esc(s.kelas) + "</td><td>" + esc(s.jurusan) + '</td><td><div class="table-actions">' +
               '<button type="button" class="table-action" data-act="edit" data-i="' + (start + i) + '" title="Ubah" aria-label="Ubah"><i class="fa-solid fa-pen"></i></button>' +
               '<button type="button" class="table-action danger" data-act="delete" data-i="' + (start + i) + '" title="Hapus" aria-label="Hapus"><i class="fa-solid fa-trash"></i></button></div></td></tr>';
           }).join("")
-        : '<tr><td colspan="6" class="empty-row">' + (siswa.length ? "Tidak ada hasil." : "Belum ada siswa. Import dari Excel atau tambah satu per satu.") + "</td></tr>";
+        : '<tr><td colspan="7" class="empty-row">' + (siswa.length ? "Tidak ada hasil." : "Belum ada siswa. Import dari Excel atau tambah satu per satu.") + "</td></tr>";
 
       $("siswaCount").textContent = siswa.length + " siswa terdaftar" + (view.length !== siswa.length ? ", " + view.length + " cocok dengan pencarian" : "");
+      refreshBulk();
       $("pager").innerHTML = view.length > PAGE_SIZE
         ? "<span>Halaman " + pageNo + " dari " + pages + "</span><div class=\"header-actions\">" +
           '<button type="button" class="btn btn-secondary" data-page="prev"' + (pageNo <= 1 ? " disabled" : "") + ">Sebelumnya</button>" +
           '<button type="button" class="btn btn-secondary" data-page="next"' + (pageNo >= pages ? " disabled" : "") + ">Berikutnya</button></div>"
         : "";
+    }
+
+    function refreshBulk() {
+      const n = selection.count();
+      $("bulkBar").classList.toggle("hidden", n === 0);
+      $("bulkCount").textContent = n + " dipilih" + (n > PAGE_SIZE ? " (termasuk halaman lain)" : "");
+      const all = $("checkAll");
+      const inView = view.filter(function (s) { return selection.has(s.nis); }).length;
+      all.checked = view.length > 0 && inView === view.length;
+      all.indeterminate = inView > 0 && inView < view.length;
     }
 
     async function loadAll() {
@@ -652,9 +585,12 @@
         $("filterKelas").innerHTML = '<option value="">Semua kelas</option>' +
           unique(siswa.map(function (x) { return x.kelas; })).sort(function (a, b) { return a.localeCompare(b, "id", { numeric: true }); })
             .map(function (k) { return '<option value="' + esc(k) + '"' + (k === current ? " selected" : "") + ">" + esc(k) + "</option>"; }).join("");
+        const valid = {};
+        siswa.forEach(function (x) { valid[x.nis] = true; });
+        selection.prune(valid);
         drawList();
       } catch (e) {
-        $("siswaBody").innerHTML = '<tr><td colspan="6" class="empty-row">' + esc(e.message) + "</td></tr>";
+        $("siswaBody").innerHTML = '<tr><td colspan="7" class="empty-row">' + esc(e.message) + "</td></tr>";
         $("siswaCount").textContent = "Gagal memuat data";
       }
     }
@@ -684,6 +620,22 @@
     $("searchBox").addEventListener("input", function () { pageNo = 1; drawList(); });
     $("filterKelas").addEventListener("change", function () { pageNo = 1; drawList(); });
     $("btnAdd").addEventListener("click", function () { openForm(null); });
+    $("siswaBody").addEventListener("change", function (e) {
+      const box = e.target.closest(".row-check");
+      if (!box) return;
+      const row = view[Number(box.dataset.i)];
+      selection.set(row.nis, row.nama + " (NIS " + row.nis + ")", box.checked);
+      box.closest("tr").classList.toggle("selected", box.checked);
+    });
+    $("checkAll").addEventListener("change", function (e) {
+      const on = e.target.checked; // simpan dulu: refreshBulk mengubah kotak ini selama perulangan
+      view.forEach(function (row) { selection.set(row.nis, row.nama + " (NIS " + row.nis + ")", on); });
+      drawList();
+    });
+    $("btnBulkClear").addEventListener("click", function () { selection.clear(); drawList(); });
+    $("btnBulkDelete").addEventListener("click", function () {
+      bulkDelete({ type: "siswa", what: "siswa", items: selection.items(), done: function () { selection.clear(); loadAll(); } });
+    });
     $("siswaBody").addEventListener("click", function (e) {
       const b = e.target.closest("[data-act]");
       if (!b) return;
