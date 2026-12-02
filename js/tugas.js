@@ -9,7 +9,7 @@
   const session = Auth.requireLogin();
   if (!session) return;
 
-  const { esc, toast, call, openModal, fieldHtml, readForm, askDelete, todayIso, addDaysIso, formatDateId } = UI;
+  const { esc, toast, call, openModal, fieldHtml, readForm, askDelete, copyText, todayIso, addDaysIso, formatDateId, SCHOOL_NAME, slug } = UI;
 
   const root = PKLLayout.mount({
     active: "tugas",
@@ -31,10 +31,11 @@
         "</div></div>" +
       '<div class="dashboard-card admin-page hidden" id="tugasCard">' +
         '<div class="dashboard-card-header"><div class="card-heading"><h2>Daftar tugas</h2><p id="tugasSub"></p></div>' +
-        '<button type="button" class="btn btn-primary" id="btnAddTugas"><i class="fa-solid fa-plus"></i> Tambah tugas</button></div>' +
+        '<div class="header-actions"><button type="button" class="btn btn-secondary" id="btnLaporan"><i class="fa-solid fa-file-pdf"></i> Unduh PDF nilai</button>' +
+        '<button type="button" class="btn btn-primary" id="btnAddTugas"><i class="fa-solid fa-plus"></i> Tambah tugas</button></div></div>' +
         '<div class="dashboard-card-body">' +
           '<div class="table-wrapper"><table class="data-table admin-table"><thead><tr>' +
-          "<th>No</th><th>Diberikan</th><th>Deadline</th><th>Mata pelajaran</th><th>Keterangan</th><th>Dinilai</th><th>Rata-rata</th><th>Aksi</th></tr></thead>" +
+          "<th>No</th><th>Diberikan</th><th>Deadline</th><th>Mata pelajaran</th><th>Keterangan</th><th>Dinilai</th><th>Belum mengumpulkan</th><th>Rata-rata</th><th>Aksi</th></tr></thead>" +
           '<tbody id="tugasBody"></tbody></table></div>' +
         "</div></div>" +
     "</div>";
@@ -73,7 +74,7 @@
   }
 
   async function reloadTugas() {
-    $("tugasBody").innerHTML = '<tr><td colspan="8" class="empty-row">Memuat data...</td></tr>';
+    $("tugasBody").innerHTML = '<tr><td colspan="9" class="empty-row">Memuat data...</td></tr>';
     try {
       const r = await call("guruGetTugas", { idKelas: state.current });
       state.tugasPenugasan = r.data.penugasan;
@@ -81,15 +82,21 @@
       state.jumlahSiswa = r.data.jumlahSiswa;
       drawTugas();
     } catch (e) {
-      $("tugasBody").innerHTML = '<tr><td colspan="8" class="empty-row">' + esc(e.message) + "</td></tr>";
+      $("tugasBody").innerHTML = '<tr><td colspan="9" class="empty-row">' + esc(e.message) + "</td></tr>";
     }
+  }
+
+  function belumCell(t, i) {
+    return t.belum && t.belum.length
+      ? '<button type="button" class="chip-button" data-act="belum" data-i="' + i + '" title="Lihat siswa yang belum mengumpulkan">' + t.belum.length + " siswa</button>"
+      : '<span class="status-badge success">Lengkap</span>';
   }
 
   function drawTugas() {
     $("tugasSub").textContent = state.jumlahSiswa + " siswa, " + state.tugas.length + " tugas";
     $("btnAddTugas").disabled = !state.jumlahSiswa;
     if (!state.tugas.length) {
-      $("tugasBody").innerHTML = '<tr><td colspan="8" class="empty-row">' +
+      $("tugasBody").innerHTML = '<tr><td colspan="9" class="empty-row">' +
         (state.jumlahSiswa ? "Belum ada tugas untuk kelas ini. Klik Tambah tugas." : "Kelas ini belum memiliki siswa. Minta admin mengimport data siswa.") + "</td></tr>";
       return;
     }
@@ -97,7 +104,7 @@
     $("tugasBody").innerHTML = state.tugas.map(function (t, i) {
       return "<tr><td>" + (i + 1) + "</td><td>" + esc(formatDateId(t.tanggal, true)) + "</td><td>" + esc(formatDateId(t.deadline, true)) +
         (t.deadline < today ? ' <span class="status-badge warning">Lewat</span>' : "") + "</td><td>" + esc(t.mapel) +
-        '</td><td class="desc-cell">' + esc(t.keterangan) + "</td><td>" + t.dinilai + " / " + state.jumlahSiswa + "</td><td>" +
+        '</td><td class="desc-cell">' + esc(t.keterangan) + "</td><td>" + t.dinilai + " / " + state.jumlahSiswa + "</td><td>" + belumCell(t, i) + "</td><td>" +
         (t.rataRata === null ? "-" : t.rataRata) + '</td><td><div class="table-actions">' +
         '<button type="button" class="table-action" data-act="edit" data-i="' + i + '" title="Ubah tugas dan nilai" aria-label="Ubah tugas dan nilai"><i class="fa-solid fa-pen"></i></button>' +
         '<button type="button" class="table-action danger" data-act="delete" data-i="' + i + '" title="Hapus tugas" aria-label="Hapus tugas"><i class="fa-solid fa-trash"></i></button>' +
@@ -200,16 +207,199 @@
     updateSummary();
   }
 
+  /* ---------- siswa yang belum mengumpulkan ---------- */
+  function openBelumModal(t) {
+    const kelasInfo = state.kelas.filter(function (k) { return k.idKelas === state.current; })[0];
+    const kelasText = kelasInfo ? kelasLabel(kelasInfo) : "";
+    const m = openModal({
+      title: "Belum mengumpulkan",
+      hideFooter: true,
+      width: 520,
+      body:
+        '<p class="muted"><strong>' + esc(t.mapel) + "</strong> - " + esc(t.keterangan) + "<br>Deadline " + esc(formatDateId(t.deadline, true)) +
+        ". " + t.belum.length + " dari " + state.jumlahSiswa + " siswa belum mengumpulkan. Tugas tanpa nilai dianggap belum mengumpulkan.</p>" +
+        '<ol class="plain-list">' + t.belum.map(function (s) { return "<li>" + esc(s.nama) + "</li>"; }).join("") + "</ol>" +
+        '<div class="credential-actions"><button type="button" class="btn btn-primary" data-copy><i class="fa-regular fa-copy"></i> Salin daftar</button>' +
+        '<button type="button" class="btn btn-secondary" data-close>Tutup</button></div>'
+    });
+    m.el.querySelector("[data-copy]").addEventListener("click", function () {
+      const text = "Belum mengumpulkan tugas: " + t.keterangan + "\n" + t.mapel + " - " + kelasText + " (deadline " + formatDateId(t.deadline, true) + ")\n\n" +
+        t.belum.map(function (s, i) { return (i + 1) + ". " + s.nama; }).join("\n");
+      copyText(text).then(
+        function () { toast("Daftar tersalin.", "success"); },
+        function () { toast("Gagal menyalin. Salin manual dari daftar di atas.", "error"); }
+      );
+    });
+  }
+
+  /* ---------- laporan nilai PDF ---------- */
+  function fmt(n) { return n === null || n === undefined || isNaN(n) ? "-" : String(Math.round(n * 10) / 10); }
+
+  function buildNilaiPdf(JsPDF, d, opts) {
+    const doc = new JsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+    const pw = doc.internal.pageSize.getWidth();
+    const ph = doc.internal.pageSize.getHeight();
+    const p = d.penugasan;
+    const n = d.tugas.length;
+
+    const rows = d.siswa.map(function (s) {
+      let sum = 0, filled = 0;
+      d.tugas.forEach(function (t) { const v = s.nilai[t.id]; if (v !== undefined) { sum += v; filled++; } });
+      const avg = opts.nolkan ? (n ? sum / n : null) : (filled ? sum / filled : null);
+      return { s: s, belum: n - filled, avg: avg };
+    });
+    const perTugas = d.tugas.map(function (t) {
+      let sum = 0, c = 0;
+      d.siswa.forEach(function (s) { const v = s.nilai[t.id]; if (v !== undefined) { sum += v; c++; } });
+      return { dinilai: c, avg: c ? sum / c : null };
+    });
+    const avgs = rows.map(function (r) { return r.avg; }).filter(function (v) { return v !== null; });
+    const classAvg = avgs.length ? avgs.reduce(function (a, b) { return a + b; }, 0) / avgs.length : null;
+    const totalBelum = rows.reduce(function (a, r) { return a + r.belum; }, 0);
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(14);
+    doc.text("LAPORAN NILAI TUGAS SISWA", pw / 2, 14, { align: "center" });
+    doc.setFontSize(11);
+    doc.text(SCHOOL_NAME.toUpperCase(), pw / 2, 20, { align: "center" });
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    const info = [
+      ["Guru", d.guru],
+      ["Mata pelajaran", p.mapel],
+      ["Kelas", p.kelas + (p.jurusan ? " - " + p.jurusan : "")],
+      ["Tahun pelajaran", p.tahun + " " + p.semester],
+      ["Jumlah tugas", n + " tugas, " + d.siswa.length + " siswa"]
+    ];
+    info.forEach(function (row, i) {
+      doc.text(row[0], 14, 30 + i * 5.5);
+      doc.text(": " + row[1], 48, 30 + i * 5.5);
+    });
+
+    const head = { fillColor: [30, 58, 95], textColor: 255, fontStyle: "bold" };
+    const margin = { left: 14, right: 14, bottom: 14 };
+
+    // 1. Daftar tugas
+    doc.autoTable({
+      startY: 30 + info.length * 5.5 + 2,
+      head: [["Kode", "Diberikan", "Deadline", "Keterangan tugas", "Dinilai", "Rata-rata"]],
+      body: d.tugas.map(function (t, i) {
+        return ["T" + t.no, formatDateId(t.tanggal, true), formatDateId(t.deadline, true), t.keterangan, perTugas[i].dinilai + " / " + d.siswa.length, fmt(perTugas[i].avg)];
+      }),
+      theme: "grid",
+      styles: { fontSize: 9, cellPadding: 2, valign: "middle" },
+      headStyles: head,
+      columnStyles: { 0: { cellWidth: 14, halign: "center" }, 1: { cellWidth: 34 }, 2: { cellWidth: 34 }, 4: { cellWidth: 22, halign: "center" }, 5: { cellWidth: 22, halign: "center" } },
+      margin: margin
+    });
+
+    // 2. Nilai tiap siswa per tugas
+    doc.addPage();
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.text("Nilai siswa per tugas", 14, 16);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.text(p.mapel + " | " + p.kelas + " | T1 sampai T" + n + " sesuai kode pada daftar tugas", 14, 21.5);
+
+    const FIXED = 4;
+    const colStyles = {
+      0: { cellWidth: 10, halign: "center" }, 1: { cellWidth: 52 },
+      2: { cellWidth: 20, halign: "center" }, 3: { cellWidth: 18, halign: "center", fontStyle: "bold" }
+    };
+    d.tugas.forEach(function (t, i) { colStyles[FIXED + i] = { cellWidth: 14, halign: "center" }; });
+
+    doc.autoTable({
+      startY: 25,
+      head: [["No", "Nama siswa", "Belum kumpul", "Rata-rata"].concat(d.tugas.map(function (t) { return "T" + t.no; }))],
+      body: rows.map(function (r, i) {
+        return [i + 1, r.s.nama, r.belum, fmt(r.avg)].concat(d.tugas.map(function (t) {
+          const v = r.s.nilai[t.id];
+          return v === undefined ? "-" : fmt(v);
+        }));
+      }),
+      foot: [["", "Rata-rata", "Total " + totalBelum, fmt(classAvg)].concat(perTugas.map(function (x) { return fmt(x.avg); }))],
+      theme: "grid",
+      styles: { fontSize: 9, cellPadding: 1.8, valign: "middle" },
+      headStyles: head,
+      footStyles: { fillColor: [241, 245, 249], textColor: 20, fontStyle: "bold", halign: "center" },
+      columnStyles: colStyles,
+      showFoot: "lastPage",
+      horizontalPageBreak: true,
+      horizontalPageBreakRepeat: [0, 1],
+      margin: margin,
+      didParseCell: function (h) {
+        if (h.section === "body" && h.column.index >= FIXED && h.cell.raw === "-") {
+          h.cell.styles.textColor = [180, 83, 9];
+        }
+        if (h.section === "body" && h.column.index === 2 && Number(h.cell.raw) > 0) {
+          h.cell.styles.textColor = [180, 83, 9];
+          h.cell.styles.fontStyle = "bold";
+        }
+      }
+    });
+
+    let y = doc.lastAutoTable.finalY + 8;
+    if (y + 46 > ph - 12) { doc.addPage(); y = 18; }
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.text(opts.nolkan
+      ? "Rata-rata siswa dihitung dari seluruh " + n + " tugas; tugas yang belum dikumpulkan dihitung 0."
+      : "Rata-rata siswa dihitung hanya dari tugas yang sudah memiliki nilai.", 14, y);
+    doc.text("Tanda - berarti siswa belum mengumpulkan tugas atau belum ada nilai. Rata-rata di baris bawah adalah rata-rata tiap tugas dari siswa yang sudah dinilai.", 14, y + 5);
+    doc.setFontSize(10);
+    doc.text("Guru Mata Pelajaran,", pw - 70, y + 14);
+    doc.setFont("helvetica", "bold");
+    doc.text(d.guru, pw - 70, y + 38);
+
+    const pages = doc.internal.getNumberOfPages();
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    for (let i = 1; i <= pages; i++) {
+      doc.setPage(i);
+      doc.text("Halaman " + i + " dari " + pages, pw - 14, ph - 7, { align: "right" });
+    }
+    return doc;
+  }
+
+  function openLaporanNilai() {
+    if (!state.tugasPenugasan.length) return;
+    openModal({
+      title: "Unduh PDF nilai tugas",
+      width: 520,
+      confirmText: "Unduh PDF",
+      body:
+        fieldHtml({ name: "idPenugasan", label: "Mata pelajaran", type: "select", value: state.tugasPenugasan[0].id,
+          options: state.tugasPenugasan.map(function (p) { return { value: p.id, label: p.mapel }; }) }) +
+        '<label class="check-row"><input type="checkbox" id="chkNol" checked> <span>Hitung tugas yang belum dikumpulkan sebagai nilai 0 pada rata-rata siswa</span></label>' +
+        '<p class="field-hint">Jika tidak dicentang, rata-rata hanya dihitung dari tugas yang sudah ada nilainya. Laporan memuat seluruh tugas pada mata pelajaran ini.</p>',
+      onConfirm: async function (el) {
+        if (!window.jspdf || !window.jspdf.jsPDF) throw new Error("Pustaka PDF belum termuat. Periksa koneksi internet lalu muat ulang halaman.");
+        const idPenugasan = el.querySelector("#f_idPenugasan").value;
+        const nolkan = el.querySelector("#chkNol").checked;
+        const r = await call("guruGetLaporanNilai", { idPenugasan: idPenugasan });
+        if (!r.data.tugas.length) throw new Error("Mata pelajaran ini belum memiliki tugas.");
+        if (!r.data.siswa.length) throw new Error("Kelas ini belum memiliki siswa.");
+        const doc = buildNilaiPdf(window.jspdf.jsPDF, Object.assign({ guru: session.nama || "" }, r.data), { nolkan: nolkan });
+        const p = r.data.penugasan;
+        doc.save("Nilai_Tugas_" + slug(p.mapel) + "_" + slug(p.kelas) + ".pdf");
+        toast("PDF nilai berhasil dibuat.", "success");
+      }
+    });
+  }
+
   /* ---------- peristiwa ---------- */
   $("selKelas").addEventListener("change", function (e) {
     selectKelas(e.target.value).catch(function (err) { toast(err.message, "error"); });
   });
   $("btnAddTugas").addEventListener("click", function () { openTugasForm(null); });
+  $("btnLaporan").addEventListener("click", openLaporanNilai);
   $("tugasBody").addEventListener("click", function (e) {
     const b = e.target.closest("[data-act]");
     if (!b) return;
     const row = state.tugas[Number(b.dataset.i)];
     if (b.dataset.act === "edit") return openTugasForm(row);
+    if (b.dataset.act === "belum") return openBelumModal(row);
     askDelete({
       what: "tugas",
       name: row.keterangan.length > 70 ? row.keterangan.slice(0, 70) + "..." : row.keterangan,

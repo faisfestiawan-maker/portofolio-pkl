@@ -10,9 +10,8 @@
   const session = Auth.requireLogin();
   if (!session) return;
 
-  const { esc, toast, call, askDelete, todayIso, addDaysIso, formatDateId, isoDate } = UI;
+  const { esc, toast, call, askDelete, todayIso, addDaysIso, formatDateId, isoDate, SCHOOL_NAME, slug } = UI;
 
-  const SCHOOL_NAME = "SMKN 1 Glagah";
   const STATUS = [
     { v: "H", label: "Hadir" },
     { v: "I", label: "Izin" },
@@ -70,9 +69,9 @@
               '<button type="button" class="btn btn-secondary" id="btnAllDates">Semua tanggal</button>' +
             "</div>" +
             '<div class="table-wrapper"><table class="data-table admin-table"><thead><tr>' +
-              "<th>No</th><th>Tanggal</th><th>Topik pembelajaran</th><th>JP</th><th>H</th><th>I</th><th>S</th><th>A</th><th>Aksi</th></tr></thead>" +
+              "<th>Pert. ke</th><th>Tanggal</th><th>Topik pembelajaran</th><th>JP</th><th>H</th><th>I</th><th>S</th><th>A</th><th>Aksi</th></tr></thead>" +
               '<tbody id="rekapBody"></tbody><tfoot id="rekapFoot"></tfoot></table></div>' +
-            '<p class="field-hint" style="margin-top:10px">H = Hadir, I = Izin, S = Sakit, A = Alpha. Angka adalah jumlah siswa pada pertemuan tersebut.</p>' +
+            '<p class="field-hint" style="margin-top:10px">H = Hadir, I = Izin, S = Sakit, A = Alpha. Angka adalah jumlah siswa pada pertemuan tersebut. "Pert. ke" adalah urutan pertemuan sejak awal, sehingga tetap sama walau periode difilter.</p>' +
           "</div></div>" +
       "</div>" +
     "</div>";
@@ -192,8 +191,8 @@
     const d = state.rekap;
     $("rekapSub").textContent = periodLabel() + " - " + d.jurnal.length + " pertemuan, total " + d.totalJP + " JP";
     $("rekapBody").innerHTML = d.jurnal.length
-      ? d.jurnal.map(function (j, i) {
-          return "<tr><td>" + (i + 1) + "</td><td>" + esc(formatDateId(j.tanggal, true)) + '</td><td class="desc-cell">' + esc(j.topik) + "</td><td>" + j.jp +
+      ? d.jurnal.map(function (j) {
+          return "<tr><td>" + j.ke + "</td><td>" + esc(formatDateId(j.tanggal, true)) + '</td><td class="desc-cell">' + esc(j.topik) + "</td><td>" + j.jp +
             "</td><td>" + j.H + "</td><td>" + j.I + "</td><td>" + j.S + "</td><td>" + j.A + '</td><td><div class="table-actions">' +
             '<button type="button" class="table-action" data-act="edit" data-id="' + esc(j.id) + '" title="Ubah jurnal" aria-label="Ubah jurnal"><i class="fa-solid fa-pen"></i></button>' +
             '<button type="button" class="table-action danger" data-act="delete" data-id="' + esc(j.id) + '" title="Hapus jurnal" aria-label="Hapus jurnal"><i class="fa-solid fa-trash"></i></button>' +
@@ -263,13 +262,14 @@
   }
 
   /* ---------- PDF ---------- */
-  function slug(v) { return String(v).replace(/[^a-z0-9]+/gi, "_").replace(/^_+|_+$/g, ""); }
+  const STATUS_LABEL = { H: "Hadir", I: "Izin", S: "Sakit", A: "Alpha" };
 
   function buildPdf(JsPDF, d) {
     const doc = new JsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
     const pw = doc.internal.pageSize.getWidth();
     const ph = doc.internal.pageSize.getHeight();
     const p = d.penugasan;
+    const matriks = d.matriks || {};
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(14);
@@ -293,53 +293,111 @@
 
     const sum = { jp: 0, H: 0, I: 0, S: 0, A: 0 };
     d.jurnal.forEach(function (j) { sum.jp += j.jp; sum.H += j.H; sum.I += j.I; sum.S += j.S; sum.A += j.A; });
-
     const head = { fillColor: [30, 58, 95], textColor: 255, fontStyle: "bold" };
+    const margin = { left: 14, right: 14, bottom: 14 };
+
+    // 1. Jurnal per pertemuan
     doc.autoTable({
       startY: 30 + info.length * 5.5 + 2,
-      head: [["No", "Tanggal", "Topik pembelajaran", "JP", "H", "I", "S", "A"]],
-      body: d.jurnal.map(function (j, i) { return [i + 1, formatDateId(j.tanggal, true), j.topik, j.jp, j.H, j.I, j.S, j.A]; }),
+      head: [["Pert. ke", "Tanggal", "Topik pembelajaran", "JP", "H", "I", "S", "A"]],
+      body: d.jurnal.map(function (j) { return [j.ke, formatDateId(j.tanggal, true), j.topik, j.jp, j.H, j.I, j.S, j.A]; }),
       foot: [["", "", "Total", sum.jp, sum.H, sum.I, sum.S, sum.A]],
       theme: "grid",
       styles: { fontSize: 9, cellPadding: 2, valign: "middle" },
       headStyles: head,
       footStyles: { fillColor: [241, 245, 249], textColor: 20, fontStyle: "bold" },
       columnStyles: {
-        0: { cellWidth: 12, halign: "center" }, 1: { cellWidth: 36 },
+        0: { cellWidth: 16, halign: "center" }, 1: { cellWidth: 36 },
         3: { cellWidth: 14, halign: "center" }, 4: { cellWidth: 14, halign: "center" },
         5: { cellWidth: 14, halign: "center" }, 6: { cellWidth: 14, halign: "center" }, 7: { cellWidth: 14, halign: "center" }
       },
       showFoot: "lastPage",
-      margin: { left: 14, right: 14, bottom: 14 }
+      margin: margin
     });
 
+    // 2. Matriks kehadiran siswa per pertemuan
     doc.addPage();
     doc.setFont("helvetica", "bold");
     doc.setFontSize(12);
-    doc.text("Rekap kehadiran per siswa", 14, 16);
+    doc.text("Rekap kehadiran per pertemuan", 14, 16);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9);
     doc.text(p.mapel + " | " + p.kelas + " | " + d.periode + " | " + d.jurnal.length + " pertemuan", 14, 21.5);
+    doc.text("Angka di kepala kolom adalah nomor pertemuan (lihat kolom Pert. ke pada tabel jurnal) dan tanggalnya. H = Hadir, I = Izin, S = Sakit, A = Alpha, - = tidak tercatat.", 14, 26);
 
-    const pertemuan = d.jurnal.length;
+    const FIXED = 7;
+    const colStyles = {
+      0: { cellWidth: 10, halign: "center" }, 1: { cellWidth: 52 },
+      2: { cellWidth: 9, halign: "center" }, 3: { cellWidth: 9, halign: "center" }, 4: { cellWidth: 9, halign: "center" },
+      5: { cellWidth: 9, halign: "center" }, 6: { cellWidth: 12, halign: "center" }
+    };
+    d.jurnal.forEach(function (j, i) { colStyles[FIXED + i] = { cellWidth: 11, halign: "center" }; });
+
     doc.autoTable({
-      startY: 25,
-      head: [["No", "NIS", "Nama siswa", "H", "I", "S", "A", "Kehadiran"]],
+      startY: 29,
+      head: [["No", "Nama siswa", "H", "I", "S", "A", "%"].concat(d.jurnal.map(function (j) {
+        return j.ke + "\n" + j.tanggal.slice(8, 10) + "/" + j.tanggal.slice(5, 7);
+      }))],
       body: d.siswa.map(function (s, i) {
-        return [i + 1, s.nis, s.nama, s.H, s.I, s.S, s.A, pertemuan ? Math.round((s.H / pertemuan) * 100) + "%" : "-"];
+        const per = s.H + s.I + s.S + s.A;
+        return [i + 1, s.nama, s.H, s.I, s.S, s.A, per ? Math.round((s.H / per) * 100) + "%" : "-"]
+          .concat(d.jurnal.map(function (j) { return (matriks[s.nis] || {})[j.id] || "-"; }));
       }),
       theme: "grid",
-      styles: { fontSize: 9, cellPadding: 1.8 },
+      styles: { fontSize: 8.5, cellPadding: 1.6, valign: "middle" },
       headStyles: head,
-      columnStyles: {
-        0: { cellWidth: 12, halign: "center" }, 1: { cellWidth: 30 },
-        3: { cellWidth: 14, halign: "center" }, 4: { cellWidth: 14, halign: "center" },
-        5: { cellWidth: 14, halign: "center" }, 6: { cellWidth: 14, halign: "center" }, 7: { cellWidth: 24, halign: "center" }
-      },
-      margin: { left: 14, right: 14, bottom: 14 }
+      columnStyles: colStyles,
+      horizontalPageBreak: true,
+      horizontalPageBreakRepeat: [0, 1],
+      margin: margin,
+      didParseCell: function (h) {
+        if (h.column.index < FIXED) return;
+        if (h.section === "head") { h.cell.styles.fontSize = 7; return; }
+        if (h.section !== "body") return;
+        const v = h.cell.raw;
+        if (v === "I") { h.cell.styles.fillColor = [219, 234, 254]; h.cell.styles.textColor = [30, 64, 175]; h.cell.styles.fontStyle = "bold"; }
+        else if (v === "S") { h.cell.styles.fillColor = [254, 243, 199]; h.cell.styles.textColor = [146, 64, 14]; h.cell.styles.fontStyle = "bold"; }
+        else if (v === "A") { h.cell.styles.fillColor = [254, 226, 226]; h.cell.styles.textColor = [153, 27, 27]; h.cell.styles.fontStyle = "bold"; }
+        else { h.cell.styles.textColor = [100, 116, 139]; }
+      }
     });
 
-    let y = doc.lastAutoTable.finalY + 12;
+    // 3. Rincian: siswa yang tidak hadir, pertemuan ke berapa, dan alasannya
+    const rincian = d.siswa.map(function (s) {
+      const items = [];
+      d.jurnal.forEach(function (j) {
+        const st = (matriks[s.nis] || {})[j.id];
+        if (st && st !== "H") items.push("Ke-" + j.ke + " (" + formatDateId(j.tanggal, true) + ") " + STATUS_LABEL[st]);
+      });
+      return { nama: s.nama, items: items };
+    }).filter(function (x) { return x.items.length; });
+
+    let y = doc.lastAutoTable.finalY + 10;
+    if (y + 30 > ph - 14) { doc.addPage(); y = 16; }
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.text("Rincian ketidakhadiran siswa", 14, y);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    let endY;
+    if (!rincian.length) {
+      doc.text("Semua siswa hadir pada seluruh pertemuan.", 14, y + 6);
+      endY = y + 8;
+    } else {
+      doc.autoTable({
+        startY: y + 3,
+        head: [["No", "Nama siswa", "Pertemuan yang tidak dihadiri (tanggal dan alasan)", "Jumlah"]],
+        body: rincian.map(function (x, i) { return [i + 1, x.nama, x.items.join("; "), x.items.length]; }),
+        theme: "grid",
+        styles: { fontSize: 9, cellPadding: 1.8, valign: "middle" },
+        headStyles: head,
+        columnStyles: { 0: { cellWidth: 10, halign: "center" }, 1: { cellWidth: 52 }, 3: { cellWidth: 18, halign: "center" } },
+        margin: margin
+      });
+      endY = doc.lastAutoTable.finalY;
+    }
+
+    y = endY + 12;
     if (y + 34 > ph - 12) { doc.addPage(); y = 24; }
     doc.setFontSize(10);
     doc.text("Guru Mata Pelajaran,", pw - 70, y);
@@ -369,7 +427,8 @@
         penugasan: state.rekap.penugasan,
         periode: periode,
         jurnal: state.rekap.jurnal,
-        siswa: state.rekap.siswa
+        siswa: state.rekap.siswa,
+        matriks: state.rekap.matriks
       });
       const p = state.rekap.penugasan;
       doc.save("Jurnal_" + slug(p.mapel) + "_" + slug(p.kelas) + "_" + slug($("fltDari").value || "semua") + ".pdf");

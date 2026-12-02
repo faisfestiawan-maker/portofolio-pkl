@@ -222,7 +222,13 @@ const UI = (function () {
       : { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   }
 
+  // Nama sekolah yang tercetak di semua laporan PDF
+  const SCHOOL_NAME = "SMKN 1 Glagah";
+
+  function slug(v) { return String(v).replace(/[^a-z0-9]+/gi, "_").replace(/^_+|_+$/g, ""); }
+
   return {
+    SCHOOL_NAME: SCHOOL_NAME, slug: slug,
     todayIso: todayIso, addDaysIso: addDaysIso, formatDateId: formatDateId, isoDate: isoDate,
     esc: esc, norm: norm, unique: unique, toast: toast, call: call, copyText: copyText,
     openModal: openModal, fieldHtml: fieldHtml, readForm: readForm, datalistHtml: datalistHtml,
