@@ -204,7 +204,7 @@ async function handleLoginSiswa(event) {
          */
 
         const result =
-            await getSiswa(nis);
+            await loginSiswa(nis);
 
 
         console.log(
@@ -330,6 +330,10 @@ function normalizeStudentData(data) {
         tahun:
             String(
                 data.tahun || ""
+            ).trim(),
+        sessionToken:
+            String(
+                data.sessionToken || ""
             ).trim()
 
     };
@@ -498,7 +502,7 @@ function continueToStudentPage() {
      */
 
     window.location.href =
-        "siswa.html";
+        "siswa-ringkasan.html";
 
 }
 
@@ -1347,5 +1351,3 @@ function loadRememberedGuruEmail() {
     }
 
 }
-
-

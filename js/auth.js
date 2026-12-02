@@ -34,5 +34,24 @@ const Auth = (function () {
     return s;
   }
 
-  return { session: session, role: role, requireLogin: requireLogin, requireAdmin: requireAdmin };
+  /** Sesi siswa disimpan login.js pada kunci pkl_student (termasuk token dari server). */
+  function studentSession() {
+    try { return JSON.parse(sessionStorage.getItem("pkl_student") || "null"); }
+    catch (e) { return null; }
+  }
+
+  function requireStudent() {
+    const s = studentSession();
+    if (!s || !s.nis || !s.sessionToken) {
+      sessionStorage.removeItem("pkl_student");
+      window.location.replace("index.html");
+      return null;
+    }
+    return s;
+  }
+
+  return {
+    session: session, role: role, requireLogin: requireLogin, requireAdmin: requireAdmin,
+    studentSession: studentSession, requireStudent: requireStudent
+  };
 })();
