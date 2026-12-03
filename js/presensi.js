@@ -270,72 +270,60 @@
     const ph = doc.internal.pageSize.getHeight();
     const p = d.penugasan;
     const matriks = d.matriks || {};
+    const K = PDFKit;
 
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(14);
-    doc.text("REKAP JURNAL PEMBELAJARAN DAN PRESENSI SISWA", pw / 2, 14, { align: "center" });
-    doc.setFontSize(11);
-    doc.text(SCHOOL_NAME.toUpperCase(), pw / 2, 20, { align: "center" });
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(10);
-    const info = [
+    K.title(doc, pw, "REKAP JURNAL PEMBELAJARAN DAN PRESENSI SISWA", SCHOOL_NAME);
+    const y0 = K.infoBlock(doc, [
       ["Guru", d.guru],
       ["Mata pelajaran", p.mapel],
       ["Kelas", p.kelas + (p.jurusan ? " - " + p.jurusan : "")],
       ["Tahun pelajaran", p.tahun + " " + p.semester],
       ["Periode", d.periode]
-    ];
-    info.forEach(function (row, i) {
-      doc.text(row[0], 14, 30 + i * 5.5);
-      doc.text(": " + row[1], 48, 30 + i * 5.5);
-    });
+    ]);
 
     const sum = { jp: 0, H: 0, I: 0, S: 0, A: 0 };
     d.jurnal.forEach(function (j) { sum.jp += j.jp; sum.H += j.H; sum.I += j.I; sum.S += j.S; sum.A += j.A; });
-    const head = { fillColor: [30, 58, 95], textColor: 255, fontStyle: "bold" };
-    const margin = { left: 14, right: 14, bottom: 14 };
 
     // 1. Jurnal per pertemuan
     doc.autoTable({
-      startY: 30 + info.length * 5.5 + 2,
-      head: [["Pert. ke", "Tanggal", "Topik pembelajaran", "JP", "H", "I", "S", "A"]],
+      startY: y0,
+      head: [["Pertemuan Ke", "Tanggal", "Topik Pembelajaran", "JP", "H", "I", "S", "A"]],
       body: d.jurnal.map(function (j) { return [j.ke, formatDateId(j.tanggal, true), j.topik, j.jp, j.H, j.I, j.S, j.A]; }),
       foot: [["", "", "Total", sum.jp, sum.H, sum.I, sum.S, sum.A]],
       theme: "grid",
       styles: { fontSize: 9, cellPadding: 2, valign: "middle" },
-      headStyles: head,
-      footStyles: { fillColor: [241, 245, 249], textColor: 20, fontStyle: "bold" },
+      headStyles: K.HEAD,
+      footStyles: Object.assign({}, K.FOOT, { halign: "center" }),
       columnStyles: {
-        0: { cellWidth: 16, halign: "center" }, 1: { cellWidth: 36 },
+        0: { cellWidth: 28, halign: "center" }, 1: { cellWidth: 36, halign: "center" }, 2: { halign: "left" },
         3: { cellWidth: 14, halign: "center" }, 4: { cellWidth: 14, halign: "center" },
         5: { cellWidth: 14, halign: "center" }, 6: { cellWidth: 14, halign: "center" }, 7: { cellWidth: 14, halign: "center" }
       },
       showFoot: "lastPage",
-      margin: margin
+      rowPageBreak: "avoid",
+      margin: K.margin(K.SIDE)
     });
 
     // 2. Matriks kehadiran siswa per pertemuan
-    doc.addPage();
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(12);
-    doc.text("Rekap kehadiran per pertemuan", 14, 16);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
-    doc.text(p.mapel + " | " + p.kelas + " | " + d.periode + " | " + d.jurnal.length + " pertemuan", 14, 21.5);
-    doc.text("Angka di kepala kolom adalah nomor pertemuan (lihat kolom Pert. ke pada tabel jurnal) dan tanggalnya. H = Hadir, I = Izin, S = Sakit, A = Alpha, - = tidak tercatat.", 14, 26);
-
-    const FIXED = 7;
+    const FIXED_COLS = 7;
+    const maxName = d.siswa.reduce(function (m, s) { return Math.max(m, s.nama.length); }, 10);
+    const L = K.matrixLayout(pw, { fixed: 10 + 9 * 4 + 12, maxNameChars: maxName, nData: d.jurnal.length, dataMin: 11, dataMax: 24 });
     const colStyles = {
-      0: { cellWidth: 10, halign: "center" }, 1: { cellWidth: 52 },
+      0: { cellWidth: 10, halign: "center" }, 1: { cellWidth: L.nameW, halign: "left" },
       2: { cellWidth: 9, halign: "center" }, 3: { cellWidth: 9, halign: "center" }, 4: { cellWidth: 9, halign: "center" },
       5: { cellWidth: 9, halign: "center" }, 6: { cellWidth: 12, halign: "center" }
     };
-    d.jurnal.forEach(function (j, i) { colStyles[FIXED + i] = { cellWidth: 11, halign: "center" }; });
+    d.jurnal.forEach(function (j, i) { colStyles[FIXED_COLS + i] = { cellWidth: L.dataW, halign: "center" }; });
+
+    let y = K.ensureSpace(doc, doc.lastAutoTable.finalY + 10, 50);
+    y = K.section(doc, y, "Rekap Kehadiran per Pertemuan", [
+      p.mapel + " | " + p.kelas + " | " + d.periode + " | " + d.jurnal.length + " pertemuan",
+      "Angka di kepala kolom adalah nomor pertemuan dan tanggalnya. H = Hadir, I = Izin, S = Sakit, A = Alpha, - = tidak tercatat."
+    ], L.side);
 
     doc.autoTable({
-      startY: 29,
-      head: [["No", "Nama siswa", "H", "I", "S", "A", "%"].concat(d.jurnal.map(function (j) {
+      startY: y,
+      head: [["No", "Nama Siswa", "H", "I", "S", "A", "%"].concat(d.jurnal.map(function (j) {
         return j.ke + "\n" + j.tanggal.slice(8, 10) + "/" + j.tanggal.slice(5, 7);
       }))],
       body: d.siswa.map(function (s, i) {
@@ -344,15 +332,16 @@
           .concat(d.jurnal.map(function (j) { return (matriks[s.nis] || {})[j.id] || "-"; }));
       }),
       theme: "grid",
-      styles: { fontSize: 8.5, cellPadding: 1.6, valign: "middle" },
-      headStyles: head,
+      styles: { fontSize: 9, cellPadding: 1.6, valign: "middle", overflow: "ellipsize" },
+      headStyles: K.HEAD,
       columnStyles: colStyles,
       horizontalPageBreak: true,
       horizontalPageBreakRepeat: [0, 1],
-      margin: margin,
+      rowPageBreak: "avoid",
+      margin: K.margin(L.side),
       didParseCell: function (h) {
-        if (h.column.index < FIXED) return;
-        if (h.section === "head") { h.cell.styles.fontSize = 7; return; }
+        if (h.column.index < FIXED_COLS) return;
+        if (h.section === "head") { h.cell.styles.fontSize = 7.5; return; }
         if (h.section !== "body") return;
         const v = h.cell.raw;
         if (v === "I") { h.cell.styles.fillColor = [219, 234, 254]; h.cell.styles.textColor = [30, 64, 175]; h.cell.styles.fontStyle = "bold"; }
@@ -362,7 +351,7 @@
       }
     });
 
-    // 3. Rincian: siswa yang tidak hadir, pertemuan ke berapa, dan alasannya
+    // 3. Rincian: siapa tidak hadir pada pertemuan ke berapa dan alasannya
     const rincian = d.siswa.map(function (s) {
       const items = [];
       d.jurnal.forEach(function (j) {
@@ -372,45 +361,34 @@
       return { nama: s.nama, items: items };
     }).filter(function (x) { return x.items.length; });
 
-    let y = doc.lastAutoTable.finalY + 10;
-    if (y + 30 > ph - 14) { doc.addPage(); y = 16; }
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(12);
-    doc.text("Rincian ketidakhadiran siswa", 14, y);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
+    y = K.ensureSpace(doc, doc.lastAutoTable.finalY + 10, 40);
+    y = K.section(doc, y, "Rincian Ketidakhadiran Siswa", null, L.side);
     let endY;
     if (!rincian.length) {
-      doc.text("Semua siswa hadir pada seluruh pertemuan.", 14, y + 6);
-      endY = y + 8;
+      doc.setFontSize(9);
+      doc.text("Semua siswa hadir pada seluruh pertemuan.", L.side, y + 3);
+      endY = y + 5;
     } else {
+      const tw = Math.min(L.tableW, L.usable);
       doc.autoTable({
-        startY: y + 3,
-        head: [["No", "Nama siswa", "Pertemuan yang tidak dihadiri (tanggal dan alasan)", "Jumlah"]],
+        startY: y,
+        head: [["No", "Nama Siswa", "Pertemuan Tidak Hadir (Tanggal, Alasan)", "Jumlah"]],
         body: rincian.map(function (x, i) { return [i + 1, x.nama, x.items.join("; "), x.items.length]; }),
         theme: "grid",
         styles: { fontSize: 9, cellPadding: 1.8, valign: "middle" },
-        headStyles: head,
-        columnStyles: { 0: { cellWidth: 10, halign: "center" }, 1: { cellWidth: 52 }, 3: { cellWidth: 18, halign: "center" } },
-        margin: margin
+        headStyles: K.HEAD,
+        columnStyles: {
+          0: { cellWidth: 10, halign: "center" }, 1: { cellWidth: L.nameW, halign: "left" },
+          2: { cellWidth: Math.max(60, tw - 10 - L.nameW - 20), halign: "left" }, 3: { cellWidth: 20, halign: "center" }
+        },
+        rowPageBreak: "avoid",
+        margin: K.margin(L.side)
       });
       endY = doc.lastAutoTable.finalY;
     }
 
-    y = endY + 12;
-    if (y + 34 > ph - 12) { doc.addPage(); y = 24; }
-    doc.setFontSize(10);
-    doc.text("Guru Mata Pelajaran,", pw - 70, y);
-    doc.setFont("helvetica", "bold");
-    doc.text(d.guru, pw - 70, y + 24);
-
-    const pages = doc.internal.getNumberOfPages();
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    for (let i = 1; i <= pages; i++) {
-      doc.setPage(i);
-      doc.text("Halaman " + i + " dari " + pages, pw - 14, ph - 7, { align: "right" });
-    }
+    K.signature(doc, pw, endY + 12, d.guru);
+    K.pageNumbers(doc, pw, ph);
     return doc;
   }
 

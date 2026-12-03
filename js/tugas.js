@@ -35,7 +35,7 @@
         '<button type="button" class="btn btn-primary" id="btnAddTugas"><i class="fa-solid fa-plus"></i> Tambah tugas</button></div></div>' +
         '<div class="dashboard-card-body">' +
           '<div class="table-wrapper"><table class="data-table admin-table"><thead><tr>' +
-          "<th>No</th><th>Diberikan</th><th>Deadline</th><th>Mata pelajaran</th><th>Keterangan</th><th>Dinilai</th><th>Belum mengumpulkan</th><th>Rata-rata</th><th>Aksi</th></tr></thead>" +
+          "<th>No</th><th>Diberikan</th><th>Deadline</th><th>Mata pelajaran</th><th>Keterangan</th><th>Dinilai</th><th>Belum Tuntas</th><th>Rata-rata</th><th>Aksi</th></tr></thead>" +
           '<tbody id="tugasBody"></tbody></table></div>' +
         "</div></div>" +
     "</div>";
@@ -241,6 +241,7 @@
     const ph = doc.internal.pageSize.getHeight();
     const p = d.penugasan;
     const n = d.tugas.length;
+    const K = PDFKit;
 
     const rows = d.siswa.map(function (s) {
       let sum = 0, filled = 0;
@@ -257,77 +258,66 @@
     const classAvg = avgs.length ? avgs.reduce(function (a, b) { return a + b; }, 0) / avgs.length : null;
     const totalBelum = rows.reduce(function (a, r) { return a + r.belum; }, 0);
 
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(14);
-    doc.text("LAPORAN NILAI TUGAS SISWA", pw / 2, 14, { align: "center" });
-    doc.setFontSize(11);
-    doc.text(SCHOOL_NAME.toUpperCase(), pw / 2, 20, { align: "center" });
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(10);
-    const info = [
+    K.title(doc, pw, "LAPORAN NILAI TUGAS SISWA", SCHOOL_NAME);
+    const y0 = K.infoBlock(doc, [
       ["Guru", d.guru],
       ["Mata pelajaran", p.mapel],
       ["Kelas", p.kelas + (p.jurusan ? " - " + p.jurusan : "")],
       ["Tahun pelajaran", p.tahun + " " + p.semester],
       ["Jumlah tugas", n + " tugas, " + d.siswa.length + " siswa"]
-    ];
-    info.forEach(function (row, i) {
-      doc.text(row[0], 14, 30 + i * 5.5);
-      doc.text(": " + row[1], 48, 30 + i * 5.5);
-    });
-
-    const head = { fillColor: [30, 58, 95], textColor: 255, fontStyle: "bold" };
-    const margin = { left: 14, right: 14, bottom: 14 };
+    ]);
 
     // 1. Daftar tugas
     doc.autoTable({
-      startY: 30 + info.length * 5.5 + 2,
-      head: [["Kode", "Diberikan", "Deadline", "Keterangan tugas", "Dinilai", "Rata-rata"]],
+      startY: y0,
+      head: [["Kode", "Tanggal Diberikan", "Deadline", "Keterangan Tugas", "Dinilai", "Rata-Rata"]],
       body: d.tugas.map(function (t, i) {
         return ["T" + t.no, formatDateId(t.tanggal, true), formatDateId(t.deadline, true), t.keterangan, perTugas[i].dinilai + " / " + d.siswa.length, fmt(perTugas[i].avg)];
       }),
       theme: "grid",
       styles: { fontSize: 9, cellPadding: 2, valign: "middle" },
-      headStyles: head,
-      columnStyles: { 0: { cellWidth: 14, halign: "center" }, 1: { cellWidth: 34 }, 2: { cellWidth: 34 }, 4: { cellWidth: 22, halign: "center" }, 5: { cellWidth: 22, halign: "center" } },
-      margin: margin
+      headStyles: K.HEAD,
+      columnStyles: {
+        0: { cellWidth: 16, halign: "center" }, 1: { cellWidth: 38, halign: "center" }, 2: { cellWidth: 34, halign: "center" },
+        3: { halign: "left" }, 4: { cellWidth: 24, halign: "center" }, 5: { cellWidth: 24, halign: "center" }
+      },
+      rowPageBreak: "avoid",
+      margin: K.margin(K.SIDE)
     });
 
     // 2. Nilai tiap siswa per tugas
-    doc.addPage();
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(12);
-    doc.text("Nilai siswa per tugas", 14, 16);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
-    doc.text(p.mapel + " | " + p.kelas + " | T1 sampai T" + n + " sesuai kode pada daftar tugas", 14, 21.5);
-
     const FIXED = 4;
+    const maxName = d.siswa.reduce(function (m, s) { return Math.max(m, s.nama.length); }, 10);
+    const L = K.matrixLayout(pw, { fixed: 10 + 26 + 22, maxNameChars: maxName, nData: n, dataMin: 14, dataMax: 30 });
     const colStyles = {
-      0: { cellWidth: 10, halign: "center" }, 1: { cellWidth: 52 },
-      2: { cellWidth: 20, halign: "center" }, 3: { cellWidth: 18, halign: "center", fontStyle: "bold" }
+      0: { cellWidth: 10, halign: "center" }, 1: { cellWidth: L.nameW, halign: "left" },
+      2: { cellWidth: 26, halign: "center" }, 3: { cellWidth: 22, halign: "center", fontStyle: "bold" }
     };
-    d.tugas.forEach(function (t, i) { colStyles[FIXED + i] = { cellWidth: 14, halign: "center" }; });
+    d.tugas.forEach(function (t, i) { colStyles[FIXED + i] = { cellWidth: L.dataW, halign: "center" }; });
+
+    let y = K.ensureSpace(doc, doc.lastAutoTable.finalY + 10, 50);
+    y = K.section(doc, y, "Nilai Siswa per Tugas", [p.mapel + " | " + p.kelas + " | T1 sampai T" + n + " sesuai kode pada daftar tugas"], L.side);
 
     doc.autoTable({
-      startY: 25,
-      head: [["No", "Nama siswa", "Belum kumpul", "Rata-rata"].concat(d.tugas.map(function (t) { return "T" + t.no; }))],
+      startY: y,
+      head: [["No", "Nama Siswa", "Belum Tuntas", "Rata-Rata"].concat(d.tugas.map(function (t) { return "T" + t.no; }))],
       body: rows.map(function (r, i) {
         return [i + 1, r.s.nama, r.belum, fmt(r.avg)].concat(d.tugas.map(function (t) {
           const v = r.s.nilai[t.id];
           return v === undefined ? "-" : fmt(v);
         }));
       }),
-      foot: [["", "Rata-rata", "Total " + totalBelum, fmt(classAvg)].concat(perTugas.map(function (x) { return fmt(x.avg); }))],
+      foot: [["", "Rata-Rata", "Total " + totalBelum, fmt(classAvg)].concat(perTugas.map(function (x) { return fmt(x.avg); }))],
       theme: "grid",
-      styles: { fontSize: 9, cellPadding: 1.8, valign: "middle" },
-      headStyles: head,
-      footStyles: { fillColor: [241, 245, 249], textColor: 20, fontStyle: "bold", halign: "center" },
+      styles: { fontSize: 9, cellPadding: 1.8, valign: "middle", overflow: "ellipsize" },
+      headStyles: K.HEAD,
+      footStyles: K.FOOT,
       columnStyles: colStyles,
       showFoot: "lastPage",
       horizontalPageBreak: true,
       horizontalPageBreakRepeat: [0, 1],
-      margin: margin,
+      rowPageBreak: "avoid",
+      margin: K.margin(L.side),
       didParseCell: function (h) {
         if (h.section === "body" && h.column.index >= FIXED && h.cell.raw === "-") {
           h.cell.styles.textColor = [180, 83, 9];
@@ -336,29 +326,20 @@
           h.cell.styles.textColor = [180, 83, 9];
           h.cell.styles.fontStyle = "bold";
         }
+        if (h.section === "foot" && h.column.index === 1) h.cell.styles.halign = "left";
       }
     });
 
-    let y = doc.lastAutoTable.finalY + 8;
-    if (y + 46 > ph - 12) { doc.addPage(); y = 18; }
+    let ny = K.ensureSpace(doc, doc.lastAutoTable.finalY + 8, 46);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9);
     doc.text(opts.nolkan
       ? "Rata-rata siswa dihitung dari seluruh " + n + " tugas; tugas yang belum dikumpulkan dihitung 0."
-      : "Rata-rata siswa dihitung hanya dari tugas yang sudah memiliki nilai.", 14, y);
-    doc.text("Tanda - berarti siswa belum mengumpulkan tugas atau belum ada nilai. Rata-rata di baris bawah adalah rata-rata tiap tugas dari siswa yang sudah dinilai.", 14, y + 5);
-    doc.setFontSize(10);
-    doc.text("Guru Mata Pelajaran,", pw - 70, y + 14);
-    doc.setFont("helvetica", "bold");
-    doc.text(d.guru, pw - 70, y + 38);
+      : "Rata-rata siswa dihitung hanya dari tugas yang sudah memiliki nilai.", L.side, ny);
+    doc.text("Belum Tuntas = jumlah tugas yang belum dikumpulkan atau belum ada nilainya (ditandai -). Rata-rata pada baris bawah adalah rata-rata tiap tugas dari siswa yang sudah dinilai.", L.side, ny + 5);
 
-    const pages = doc.internal.getNumberOfPages();
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    for (let i = 1; i <= pages; i++) {
-      doc.setPage(i);
-      doc.text("Halaman " + i + " dari " + pages, pw - 14, ph - 7, { align: "right" });
-    }
+    K.signature(doc, pw, ny + 14, d.guru);
+    K.pageNumbers(doc, pw, ph);
     return doc;
   }
 
