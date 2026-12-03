@@ -295,7 +295,8 @@
     };
     d.tugas.forEach(function (t, i) { colStyles[FIXED + i] = { cellWidth: L.dataW, halign: "center" }; });
 
-    let y = K.ensureSpace(doc, doc.lastAutoTable.finalY + 10, 50);
+    doc.addPage(); // bagian ini selalu dimulai di halaman baru
+    let y = 16;
     y = K.section(doc, y, "Nilai Siswa per Tugas", [p.mapel + " | " + p.kelas + " | T1 sampai T" + n + " sesuai kode pada daftar tugas"], L.side);
 
     doc.autoTable({

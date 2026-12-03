@@ -315,7 +315,8 @@
     };
     d.jurnal.forEach(function (j, i) { colStyles[FIXED_COLS + i] = { cellWidth: L.dataW, halign: "center" }; });
 
-    let y = K.ensureSpace(doc, doc.lastAutoTable.finalY + 10, 50);
+    doc.addPage(); // bagian ini selalu dimulai di halaman baru
+    let y = 16;
     y = K.section(doc, y, "Rekap Kehadiran per Pertemuan", [
       p.mapel + " | " + p.kelas + " | " + d.periode + " | " + d.jurnal.length + " pertemuan",
       "Angka di kepala kolom adalah nomor pertemuan dan tanggalnya. H = Hadir, I = Izin, S = Sakit, A = Alpha, - = tidak tercatat."
