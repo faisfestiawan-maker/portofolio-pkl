@@ -61,6 +61,94 @@ const PKLLayout = (function () {
     window.location.href = "index.html";
   }
 
+  /**
+   * Sidebar responsif: di layar sempit (<= 800px) sidebar tersembunyi dan dibuka lewat tombol menu.
+   * Ditutup otomatis saat menu dipilih, latar gelap diketuk, tombol Esc ditekan, sidebar digeser ke kiri,
+   * atau layar diputar/diperlebar. Saat tertutup, sidebar tidak bisa difokuskan (inert).
+   */
+  function initSidebar() {
+    const sidebar = document.querySelector(".sidebar");
+    const toggle = document.querySelector(".sidebar-toggle");
+    if (!sidebar || !toggle || sidebar.dataset.ready) return;
+    sidebar.dataset.ready = "1";
+    if (!sidebar.id) sidebar.id = "sidebar";
+
+    const mq = window.matchMedia("(max-width: 800px)");
+    let backdrop = document.querySelector(".sidebar-backdrop");
+    if (!backdrop) {
+      backdrop = document.createElement("div");
+      backdrop.className = "sidebar-backdrop";
+      document.body.appendChild(backdrop);
+    }
+    toggle.setAttribute("aria-controls", sidebar.id);
+
+    function setOpen(open) {
+      const on = !!open && mq.matches;
+      sidebar.classList.toggle("open", on);
+      backdrop.classList.toggle("show", on);
+      document.body.classList.toggle("sidebar-open", on);
+      toggle.setAttribute("aria-expanded", on ? "true" : "false");
+      toggle.setAttribute("aria-label", on ? "Tutup menu" : "Buka menu");
+      if (mq.matches && !on) {
+        sidebar.setAttribute("inert", "");
+        sidebar.setAttribute("aria-hidden", "true");
+      } else {
+        sidebar.removeAttribute("inert");
+        sidebar.removeAttribute("aria-hidden");
+      }
+    }
+
+    toggle.addEventListener("click", function (e) {
+      e.stopPropagation();
+      setOpen(!sidebar.classList.contains("open"));
+    });
+    backdrop.addEventListener("click", function () { setOpen(false); });
+    sidebar.addEventListener("click", function (e) {
+      if (e.target.closest(".menu-item")) setOpen(false);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && sidebar.classList.contains("open")) { setOpen(false); toggle.focus(); }
+    });
+
+    let startX = null;
+    sidebar.addEventListener("touchstart", function (e) { startX = e.touches[0].clientX; }, { passive: true });
+    sidebar.addEventListener("touchend", function (e) {
+      if (startX !== null && e.changedTouches[0].clientX - startX < -60) setOpen(false);
+      startX = null;
+    }, { passive: true });
+
+    if (mq.addEventListener) mq.addEventListener("change", function () { setOpen(false); });
+    else if (mq.addListener) mq.addListener(function () { setOpen(false); });
+    setOpen(false);
+  }
+
+  /**
+   * Memberi atribut data-label pada sel tabel .admin-table (diambil dari judul kolom)
+   * agar di layar sempit tiap baris tampil sebagai kartu berlabel.
+   */
+  function labelTables(scope) {
+    (scope || document).querySelectorAll("table.admin-table").forEach(function (table) {
+      const heads = [].slice.call(table.querySelectorAll("thead th")).map(function (th) { return th.textContent.trim(); });
+      table.querySelectorAll("tbody tr, tfoot tr").forEach(function (tr) {
+        let col = 0;
+        [].slice.call(tr.children).forEach(function (td) {
+          const span = Number(td.getAttribute("colspan") || 1);
+          if (!td.hasAttribute("data-label")) td.setAttribute("data-label", span > 1 ? "" : (heads[col] || ""));
+          col += span;
+        });
+      });
+    });
+  }
+
+  function watchTables(target) {
+    let queued = false;
+    function run() { queued = false; labelTables(target); }
+    new MutationObserver(function () {
+      if (!queued) { queued = true; window.requestAnimationFrame(run); }
+    }).observe(target, { childList: true, subtree: true });
+    labelTables(target);
+  }
+
   /** Dipakai dashboard.html yang sudah punya kerangka sendiri. */
   function renderMenuOnly() {
     const nav = document.getElementById("sidebarMenu");
@@ -70,6 +158,7 @@ const PKLLayout = (function () {
     nav.querySelectorAll("a.menu-item").forEach(function (a) {
       a.addEventListener("click", function (e) { e.stopImmediatePropagation(); });
     });
+    initSidebar();
   }
 
   /** Dipakai halaman admin: membangun seluruh kerangka dan mengembalikan wadah isi. */
@@ -110,19 +199,13 @@ const PKLLayout = (function () {
     document.title = opts.title + " - PKL Monitor";
     document.getElementById("btnLogout").addEventListener("click", logout);
 
-    const sidebar = document.getElementById("sidebar");
-    app.querySelector(".sidebar-toggle").addEventListener("click", function (e) {
-      e.stopPropagation();
-      sidebar.classList.toggle("open");
-    });
-    app.querySelector(".dashboard-main").addEventListener("click", function () {
-      sidebar.classList.remove("open");
-    });
+    initSidebar();
+    watchTables(document.getElementById("pageBody"));
 
     return document.getElementById("pageBody");
   }
 
   if (document.body.dataset.page === "dashboard") renderMenuOnly();
 
-  return { mount: mount, renderMenuOnly: renderMenuOnly };
+  return { mount: mount, renderMenuOnly: renderMenuOnly, initSidebar: initSidebar, labelTables: labelTables };
 })();

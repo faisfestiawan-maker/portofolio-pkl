@@ -53,7 +53,7 @@
             '<textarea id="inpTopik" rows="2" maxlength="300" placeholder="Contoh: Pemrograman PLC dasar dengan ladder diagram"></textarea></div>' +
             '<div class="presence-head"><strong>Kehadiran siswa</strong><div class="presence-summary" id="presenceSummary"></div>' +
             '<button type="button" class="btn btn-secondary" id="btnAllHadir">Semua hadir</button></div>' +
-            '<div class="table-wrapper"><table class="data-table admin-table"><thead><tr><th>No</th><th>NIS</th><th>Nama</th><th>Kehadiran</th></tr></thead>' +
+            '<div class="table-wrapper"><table class="data-table admin-table presence-table"><thead><tr><th>No</th><th>NIS</th><th>Nama</th><th>Kehadiran</th></tr></thead>' +
             '<tbody id="presenceBody"></tbody></table></div>' +
             '<p class="form-error hidden" id="formError"></p>' +
             '<div class="import-actions"><button type="button" class="btn btn-primary" id="btnSaveJurnal">Simpan jurnal</button></div>' +
@@ -304,55 +304,61 @@
       margin: K.margin(K.SIDE)
     });
 
-    // 2. Matriks kehadiran siswa per pertemuan
-    const FIXED_COLS = 7;
+    // 2. Matriks kehadiran siswa per pertemuan: maksimal 12 pertemuan per tabel,
+    //    pertemuan ke-13 dan seterusnya dibuat tabel baru di lembar baru
     const maxName = d.siswa.reduce(function (m, s) { return Math.max(m, s.nama.length); }, 10);
-    const L = K.matrixLayout(pw, { fixed: 10 + 9 * 4 + 12, maxNameChars: maxName, nData: d.jurnal.length, dataMin: 11, dataMax: 24 });
-    const colStyles = {
-      0: { cellWidth: 10, halign: "center" }, 1: { cellWidth: L.nameW, halign: "left" },
-      2: { cellWidth: 9, halign: "center" }, 3: { cellWidth: 9, halign: "center" }, 4: { cellWidth: 9, halign: "center" },
-      5: { cellWidth: 9, halign: "center" }, 6: { cellWidth: 12, halign: "center" }
-    };
-    d.jurnal.forEach(function (j, i) { colStyles[FIXED_COLS + i] = { cellWidth: L.dataW, halign: "center" }; });
+    const parts = K.chunk(d.jurnal, K.CHUNK);
+    let L;
 
-    doc.addPage(); // bagian ini selalu dimulai di halaman baru
-    let y = 16;
-    y = K.section(doc, y, "Rekap Kehadiran per Pertemuan", [
-      p.mapel + " | " + p.kelas + " | " + d.periode + " | " + d.jurnal.length + " pertemuan",
-      "Angka di kepala kolom adalah nomor pertemuan dan tanggalnya. H = Hadir, I = Izin, S = Sakit, A = Alpha, - = tidak tercatat."
-    ], L.side);
-
-    doc.autoTable({
-      startY: y,
-      head: [["No", "Nama Siswa", "H", "I", "S", "A", "%"].concat(d.jurnal.map(function (j) {
-        return j.ke + "\n" + j.tanggal.slice(8, 10) + "/" + j.tanggal.slice(5, 7);
-      }))],
-      body: d.siswa.map(function (s, i) {
-        const per = s.H + s.I + s.S + s.A;
-        return [i + 1, s.nama, s.H, s.I, s.S, s.A, per ? Math.round((s.H / per) * 100) + "%" : "-"]
-          .concat(d.jurnal.map(function (j) { return (matriks[s.nis] || {})[j.id] || "-"; }));
-      }),
-      theme: "grid",
-      styles: { fontSize: 9, cellPadding: 1.6, valign: "middle", overflow: "ellipsize" },
-      headStyles: K.HEAD,
-      columnStyles: colStyles,
-      horizontalPageBreak: true,
-      horizontalPageBreakRepeat: [0, 1],
-      rowPageBreak: "avoid",
-      margin: K.margin(L.side),
-      didParseCell: function (h) {
-        if (h.column.index < FIXED_COLS) return;
-        if (h.section === "head") { h.cell.styles.fontSize = 7.5; return; }
-        if (h.section !== "body") return;
-        const v = h.cell.raw;
-        if (v === "I") { h.cell.styles.fillColor = [219, 234, 254]; h.cell.styles.textColor = [30, 64, 175]; h.cell.styles.fontStyle = "bold"; }
-        else if (v === "S") { h.cell.styles.fillColor = [254, 243, 199]; h.cell.styles.textColor = [146, 64, 14]; h.cell.styles.fontStyle = "bold"; }
-        else if (v === "A") { h.cell.styles.fillColor = [254, 226, 226]; h.cell.styles.textColor = [153, 27, 27]; h.cell.styles.fontStyle = "bold"; }
-        else { h.cell.styles.textColor = [100, 116, 139]; }
+    parts.forEach(function (part, ci) {
+      const first = ci === 0;
+      const FIXED_COLS = first ? 7 : 2;
+      L = K.matrixLayout(pw, { fixed: first ? 10 + 9 * 4 + 12 : 10, maxNameChars: maxName, nData: part.length, dataMin: 11.5, dataMax: 22 });
+      const colStyles = { 0: { cellWidth: 10, halign: "center" }, 1: { cellWidth: L.nameW, halign: "left" } };
+      if (first) {
+        colStyles[2] = { cellWidth: 9, halign: "center" }; colStyles[3] = { cellWidth: 9, halign: "center" };
+        colStyles[4] = { cellWidth: 9, halign: "center" }; colStyles[5] = { cellWidth: 9, halign: "center" };
+        colStyles[6] = { cellWidth: 12, halign: "center" };
       }
+      part.forEach(function (j, i) { colStyles[FIXED_COLS + i] = { cellWidth: L.dataW, halign: "center" }; });
+
+      doc.addPage();
+      const rentang = part.length ? "Pertemuan Ke-" + part[0].ke + " sampai Ke-" + part[part.length - 1].ke : "";
+      const y = K.section(doc, 16, "Rekap Kehadiran per Pertemuan" + (first ? "" : " (Lanjutan: " + rentang + ")"), [
+        p.mapel + " | " + p.kelas + " | " + d.periode + " | " + d.jurnal.length + " pertemuan",
+        "Angka di kepala kolom adalah nomor pertemuan dan tanggalnya. H = Hadir, I = Izin, S = Sakit, A = Alpha, - = tidak tercatat."
+      ], K.SIDE);
+
+      doc.autoTable({
+        startY: y,
+        head: [(first ? ["No", "Nama Siswa", "H", "I", "S", "A", "%"] : ["No", "Nama Siswa"]).concat(part.map(function (j) {
+          return j.ke + "\n" + j.tanggal.slice(8, 10) + "/" + j.tanggal.slice(5, 7);
+        }))],
+        body: d.siswa.map(function (s, i) {
+          const per = s.H + s.I + s.S + s.A;
+          const base = first ? [i + 1, s.nama, s.H, s.I, s.S, s.A, per ? Math.round((s.H / per) * 100) + "%" : "-"] : [i + 1, s.nama];
+          return base.concat(part.map(function (j) { return (matriks[s.nis] || {})[j.id] || "-"; }));
+        }),
+        theme: "grid",
+        styles: { fontSize: 9, cellPadding: 1.6, valign: "middle" },
+        headStyles: K.HEAD,
+        columnStyles: colStyles,
+        rowPageBreak: "avoid",
+        margin: K.margin(K.SIDE),
+        didParseCell: function (h) {
+          if (h.column.index < FIXED_COLS) return;
+          if (h.section === "head") { h.cell.styles.fontSize = 7.5; return; }
+          if (h.section !== "body") return;
+          const v = h.cell.raw;
+          if (v === "I") { h.cell.styles.fillColor = [219, 234, 254]; h.cell.styles.textColor = [30, 64, 175]; h.cell.styles.fontStyle = "bold"; }
+          else if (v === "S") { h.cell.styles.fillColor = [254, 243, 199]; h.cell.styles.textColor = [146, 64, 14]; h.cell.styles.fontStyle = "bold"; }
+          else if (v === "A") { h.cell.styles.fillColor = [254, 226, 226]; h.cell.styles.textColor = [153, 27, 27]; h.cell.styles.fontStyle = "bold"; }
+          else { h.cell.styles.textColor = [100, 116, 139]; }
+        }
+      });
     });
 
-    // 3. Rincian: siapa tidak hadir pada pertemuan ke berapa dan alasannya
+    // 3. Rincian: siapa tidak hadir pada pertemuan ke berapa dan alasannya (lembar baru)
     const rincian = d.siswa.map(function (s) {
       const items = [];
       d.jurnal.forEach(function (j) {
@@ -362,15 +368,19 @@
       return { nama: s.nama, items: items };
     }).filter(function (x) { return x.items.length; });
 
-    y = K.ensureSpace(doc, doc.lastAutoTable.finalY + 10, 40);
-    y = K.section(doc, y, "Rincian Ketidakhadiran Siswa", null, L.side);
     let endY;
     if (!rincian.length) {
-      doc.setFontSize(9);
-      doc.text("Semua siswa hadir pada seluruh pertemuan.", L.side, y + 3);
-      endY = y + 5;
+      const y = K.ensureSpace(doc, doc.lastAutoTable.finalY + 10, 20);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(12);
+      doc.text("Rincian Ketidakhadiran Siswa", K.SIDE, y);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(9);
+      doc.text("Semua siswa hadir pada seluruh pertemuan.", K.SIDE, y + 6);
+      endY = y + 8;
     } else {
-      const tw = Math.min(L.tableW, L.usable);
+      doc.addPage();
+      const y = K.section(doc, 16, "Rincian Ketidakhadiran Siswa", null, K.SIDE);
+      const usable = pw - K.SIDE * 2;
+      const nameW = K.matrixLayout(pw, { fixed: 58, maxNameChars: maxName, nData: 0, dataMin: 11.5, dataMax: 22 }).nameW;
       doc.autoTable({
         startY: y,
         head: [["No", "Nama Siswa", "Pertemuan Tidak Hadir (Tanggal, Alasan)", "Jumlah"]],
@@ -379,11 +389,11 @@
         styles: { fontSize: 9, cellPadding: 1.8, valign: "middle" },
         headStyles: K.HEAD,
         columnStyles: {
-          0: { cellWidth: 10, halign: "center" }, 1: { cellWidth: L.nameW, halign: "left" },
-          2: { cellWidth: Math.max(60, tw - 10 - L.nameW - 20), halign: "left" }, 3: { cellWidth: 20, halign: "center" }
+          0: { cellWidth: 10, halign: "center" }, 1: { cellWidth: nameW, halign: "left" },
+          2: { cellWidth: usable - 10 - nameW - 20, halign: "left" }, 3: { cellWidth: 20, halign: "center" }
         },
         rowPageBreak: "avoid",
-        margin: K.margin(L.side)
+        margin: K.margin(K.SIDE)
       });
       endY = doc.lastAutoTable.finalY;
     }

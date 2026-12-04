@@ -13,21 +13,28 @@ const PDFKit = (function () {
 
   function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
 
+  /** Jumlah kolom data (tugas / pertemuan) per tabel; selebihnya dipindah ke tabel baru di lembar baru. */
+  const CHUNK = 12;
+
+  /** Memecah daftar menjadi bagian berisi paling banyak `size` item (minimal satu bagian). */
+  function chunk(list, size) {
+    const out = [];
+    for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+    return out.length ? out : [[]];
+  }
+
   /**
-   * Menghitung lebar kolom untuk tabel matriks (nama + kolom data).
-   * Kolom nama dibuat cukup lebar agar nama panjang tidak terpotong dua baris,
-   * kolom data melebar bila jumlahnya sedikit, dan tabel ditengahkan di halaman.
+   * Menghitung lebar kolom tabel matriks (nama + kolom data), rata kiri.
+   * Kolom nama dibuat cukup lebar agar nama panjang tidak terpotong, lalu kolom data
+   * menyesuaikan sisa ruang sehingga CHUNK kolom tetap muat dalam satu lembar.
    */
   function matrixLayout(pw, o) {
     const usable = pw - SIDE * 2;
-    const nameNeed = clamp(o.maxNameChars * 2.15 + 7, o.nameMin || 45, o.nameMax || 95);
-    const dataW = o.nData
-      ? clamp((usable - o.fixed - nameNeed) / o.nData, o.dataMin, o.dataMax)
-      : 0;
-    const nameW = clamp(usable - o.fixed - dataW * o.nData, nameNeed, o.nameMax || 95);
-    const tableW = o.fixed + nameW + dataW * o.nData;
-    const side = tableW >= usable ? SIDE : (pw - tableW) / 2;
-    return { nameW: nameW, dataW: dataW, tableW: tableW, side: side, usable: usable };
+    const need = clamp(o.maxNameChars * 2.15 + 7, o.nameMin || 45, o.nameMax || 95);
+    const room = usable - o.fixed - o.nData * o.dataMin;
+    const nameW = Math.max(36, Math.min(need, room));
+    const dataW = o.nData ? clamp((usable - o.fixed - nameW) / o.nData, o.dataMin, o.dataMax) : 0;
+    return { nameW: nameW, dataW: dataW, tableW: o.fixed + nameW + dataW * o.nData, side: SIDE, usable: usable };
   }
 
   function margin(side) { return { left: side, right: side, bottom: SIDE }; }
@@ -92,7 +99,7 @@ const PDFKit = (function () {
   }
 
   return {
-    SIDE: SIDE, HEAD: HEAD, FOOT: FOOT, matrixLayout: matrixLayout, margin: margin, title: title, infoBlock: infoBlock,
+    SIDE: SIDE, CHUNK: CHUNK, chunk: chunk, HEAD: HEAD, FOOT: FOOT, matrixLayout: matrixLayout, margin: margin, title: title, infoBlock: infoBlock,
     ensureSpace: ensureSpace, section: section, signature: signature, pageNumbers: pageNumbers
   };
 })();

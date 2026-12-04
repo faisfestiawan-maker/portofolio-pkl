@@ -81,7 +81,7 @@ const UI = (function () {
 
   function openModal(o) {
     const el = document.createElement("div");
-    el.className = "modal";
+    el.className = "modal ui-modal";
     el.innerHTML =
       '<div class="modal-content" style="width:min(' + (o.width || 520) + 'px,100%)">' +
         '<div class="modal-header"><h2>' + esc(o.title) + '</h2>' +

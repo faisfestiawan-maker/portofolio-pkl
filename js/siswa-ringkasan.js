@@ -28,27 +28,27 @@
 
   function tugasCard(t) {
     if (!t.total) {
-      return '<div class="stat-card"><span class="stat-label">Tugas</span><strong class="stat-value">0</strong>' +
-        '<span class="stat-note">Belum ada tugas dari guru.</span></div>';
+      return '<div class="summary-card"><span class="summary-label">Tugas</span><strong class="summary-value">0</strong>' +
+        '<span class="summary-note">Belum ada tugas dari guru.</span></div>';
     }
     const done = Math.round((t.dinilai / t.total) * 100);
-    return '<div class="stat-card"><span class="stat-label">Tugas</span>' +
-      '<strong class="stat-value">' + t.dinilai + '<small> / ' + t.total + "</small></strong>" +
-      '<span class="stat-note">tugas sudah ada nilainya</span>' + bar(done, "Tugas yang sudah ada nilainya") +
+    return '<div class="summary-card"><span class="summary-label">Tugas</span>' +
+      '<strong class="summary-value">' + t.dinilai + '<small> / ' + t.total + "</small></strong>" +
+      '<span class="summary-note">tugas sudah ada nilainya</span>' + bar(done, "Tugas yang sudah ada nilainya") +
       (t.kurang > 0
         ? '<span class="status-badge warning">Kurang ' + t.kurang + " tugas</span>"
         : '<span class="status-badge success">Semua tugas sudah ada nilainya</span>') +
-      '<span class="stat-hint">Tugas tanpa nilai berarti belum dikerjakan atau belum dinilai guru.</span></div>';
+      '<span class="summary-hint">Tugas tanpa nilai berarti belum dikerjakan atau belum dinilai guru.</span></div>';
   }
 
   function kehadiranCard(t) {
     if (!t.pertemuan) {
-      return '<div class="stat-card"><span class="stat-label">Kehadiran</span><strong class="stat-value">-</strong>' +
-        '<span class="stat-note">Belum ada data kehadiran.</span></div>';
+      return '<div class="summary-card"><span class="summary-label">Kehadiran</span><strong class="summary-value">-</strong>' +
+        '<span class="summary-note">Belum ada data kehadiran.</span></div>';
     }
-    return '<div class="stat-card"><span class="stat-label">Kehadiran</span>' +
-      '<strong class="stat-value">' + t.persenHadir + "<small>%</small></strong>" +
-      '<span class="stat-note">Hadir ' + t.H + " dari " + t.pertemuan + " pertemuan</span>" + bar(t.persenHadir, "Persentase kehadiran") +
+    return '<div class="summary-card"><span class="summary-label">Kehadiran</span>' +
+      '<strong class="summary-value">' + t.persenHadir + "<small>%</small></strong>" +
+      '<span class="summary-note">Hadir ' + t.H + " dari " + t.pertemuan + " pertemuan</span>" + bar(t.persenHadir, "Persentase kehadiran") +
       '<div class="presence-summary" style="margin:0">' +
         '<span class="chip I">Izin ' + t.I + '</span><span class="chip S">Sakit ' + t.S + '</span><span class="chip A">Alpha ' + t.A + "</span></div></div>";
   }
@@ -88,7 +88,7 @@
       return;
     }
 
-    html += '<div class="stat-grid">' + tugasCard({ total: d.total.tugas, dinilai: d.total.dinilai, kurang: d.total.kurang }) + kehadiranCard(d.total) + "</div>";
+    html += '<div class="summary-grid">' + tugasCard({ total: d.total.tugas, dinilai: d.total.dinilai, kurang: d.total.kurang }) + kehadiranCard(d.total) + "</div>";
 
     html += '<div class="dashboard-card admin-page"><div class="dashboard-card-header"><div class="card-heading"><h2>Tugas per mata pelajaran</h2>' +
       "<p>Ketuk daftar tugas untuk melihat nilai tiap tugas.</p></div></div><div class=\"dashboard-card-body\"><div class=\"subject-list\">" +

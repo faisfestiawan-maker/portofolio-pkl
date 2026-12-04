@@ -285,50 +285,59 @@
       margin: K.margin(K.SIDE)
     });
 
-    // 2. Nilai tiap siswa per tugas
-    const FIXED = 4;
+    // 2. Nilai tiap siswa per tugas: maksimal 12 tugas per tabel,
+    //    tugas ke-13 dan seterusnya dibuat tabel baru di lembar baru
     const maxName = d.siswa.reduce(function (m, s) { return Math.max(m, s.nama.length); }, 10);
-    const L = K.matrixLayout(pw, { fixed: 10 + 26 + 22, maxNameChars: maxName, nData: n, dataMin: 14, dataMax: 30 });
-    const colStyles = {
-      0: { cellWidth: 10, halign: "center" }, 1: { cellWidth: L.nameW, halign: "left" },
-      2: { cellWidth: 26, halign: "center" }, 3: { cellWidth: 22, halign: "center", fontStyle: "bold" }
-    };
-    d.tugas.forEach(function (t, i) { colStyles[FIXED + i] = { cellWidth: L.dataW, halign: "center" }; });
+    const parts = K.chunk(d.tugas, K.CHUNK);
+    let L;
 
-    doc.addPage(); // bagian ini selalu dimulai di halaman baru
-    let y = 16;
-    y = K.section(doc, y, "Nilai Siswa per Tugas", [p.mapel + " | " + p.kelas + " | T1 sampai T" + n + " sesuai kode pada daftar tugas"], L.side);
-
-    doc.autoTable({
-      startY: y,
-      head: [["No", "Nama Siswa", "Belum Tuntas", "Rata-Rata"].concat(d.tugas.map(function (t) { return "T" + t.no; }))],
-      body: rows.map(function (r, i) {
-        return [i + 1, r.s.nama, r.belum, fmt(r.avg)].concat(d.tugas.map(function (t) {
-          const v = r.s.nilai[t.id];
-          return v === undefined ? "-" : fmt(v);
-        }));
-      }),
-      foot: [["", "Rata-Rata", "Total " + totalBelum, fmt(classAvg)].concat(perTugas.map(function (x) { return fmt(x.avg); }))],
-      theme: "grid",
-      styles: { fontSize: 9, cellPadding: 1.8, valign: "middle", overflow: "ellipsize" },
-      headStyles: K.HEAD,
-      footStyles: K.FOOT,
-      columnStyles: colStyles,
-      showFoot: "lastPage",
-      horizontalPageBreak: true,
-      horizontalPageBreakRepeat: [0, 1],
-      rowPageBreak: "avoid",
-      margin: K.margin(L.side),
-      didParseCell: function (h) {
-        if (h.section === "body" && h.column.index >= FIXED && h.cell.raw === "-") {
-          h.cell.styles.textColor = [180, 83, 9];
-        }
-        if (h.section === "body" && h.column.index === 2 && Number(h.cell.raw) > 0) {
-          h.cell.styles.textColor = [180, 83, 9];
-          h.cell.styles.fontStyle = "bold";
-        }
-        if (h.section === "foot" && h.column.index === 1) h.cell.styles.halign = "left";
+    parts.forEach(function (part, ci) {
+      const first = ci === 0;
+      const FIXED = first ? 4 : 2;
+      L = K.matrixLayout(pw, { fixed: first ? 10 + 26 + 22 : 10, maxNameChars: maxName, nData: part.length, dataMin: 11.5, dataMax: 22 });
+      const colStyles = { 0: { cellWidth: 10, halign: "center" }, 1: { cellWidth: L.nameW, halign: "left" } };
+      if (first) {
+        colStyles[2] = { cellWidth: 26, halign: "center" };
+        colStyles[3] = { cellWidth: 22, halign: "center", fontStyle: "bold" };
       }
+      part.forEach(function (t, i) { colStyles[FIXED + i] = { cellWidth: L.dataW, halign: "center" }; });
+
+      doc.addPage();
+      const rentang = part.length ? "T" + part[0].no + " sampai T" + part[part.length - 1].no : "";
+      const y = K.section(doc, 16, "Nilai Siswa per Tugas" + (first ? "" : " (Lanjutan: " + rentang + ")"),
+        [p.mapel + " | " + p.kelas + " | Kode T1 sampai T" + n + " sesuai daftar tugas"], K.SIDE);
+
+      const offset = ci * K.CHUNK;
+      doc.autoTable({
+        startY: y,
+        head: [(first ? ["No", "Nama Siswa", "Belum Tuntas", "Rata-Rata"] : ["No", "Nama Siswa"]).concat(part.map(function (t) { return "T" + t.no; }))],
+        body: rows.map(function (r, i) {
+          const base = first ? [i + 1, r.s.nama, r.belum, fmt(r.avg)] : [i + 1, r.s.nama];
+          return base.concat(part.map(function (t) {
+            const v = r.s.nilai[t.id];
+            return v === undefined ? "-" : fmt(v);
+          }));
+        }),
+        foot: [(first ? ["", "Rata-Rata", "Total " + totalBelum, fmt(classAvg)] : ["", "Rata-Rata"]).concat(part.map(function (t, i) { return fmt(perTugas[offset + i].avg); }))],
+        theme: "grid",
+        styles: { fontSize: 9, cellPadding: 1.8, valign: "middle" },
+        headStyles: K.HEAD,
+        footStyles: K.FOOT,
+        columnStyles: colStyles,
+        showFoot: "lastPage",
+        rowPageBreak: "avoid",
+        margin: K.margin(K.SIDE),
+        didParseCell: function (h) {
+          if (h.section === "body" && h.column.index >= FIXED && h.cell.raw === "-") {
+            h.cell.styles.textColor = [180, 83, 9];
+          }
+          if (first && h.section === "body" && h.column.index === 2 && Number(h.cell.raw) > 0) {
+            h.cell.styles.textColor = [180, 83, 9];
+            h.cell.styles.fontStyle = "bold";
+          }
+          if (h.section === "foot" && h.column.index === 1) h.cell.styles.halign = "left";
+        }
+      });
     });
 
     let ny = K.ensureSpace(doc, doc.lastAutoTable.finalY + 8, 46);
@@ -336,8 +345,8 @@
     doc.setFontSize(9);
     doc.text(opts.nolkan
       ? "Rata-rata siswa dihitung dari seluruh " + n + " tugas; tugas yang belum dikumpulkan dihitung 0."
-      : "Rata-rata siswa dihitung hanya dari tugas yang sudah memiliki nilai.", L.side, ny);
-    doc.text("Belum Tuntas = jumlah tugas yang belum dikumpulkan atau belum ada nilainya (ditandai -). Rata-rata pada baris bawah adalah rata-rata tiap tugas dari siswa yang sudah dinilai.", L.side, ny + 5);
+      : "Rata-rata siswa dihitung hanya dari tugas yang sudah memiliki nilai.", K.SIDE, ny);
+    doc.text("Belum Tuntas = jumlah tugas yang belum dikumpulkan atau belum ada nilainya (ditandai -). Rata-rata pada baris bawah adalah rata-rata tiap tugas dari siswa yang sudah dinilai.", K.SIDE, ny + 5);
 
     K.signature(doc, pw, ny + 14, d.guru);
     K.pageNumbers(doc, pw, ph);
