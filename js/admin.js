@@ -73,7 +73,7 @@
       b.addEventListener("click", function () {
         const text = b.dataset.copy === "pass"
           ? o.password
-          : "Akun PKL Monitor\nNama: " + o.nama + "\nEmail: " + o.email + "\nPassword: " + o.password;
+          : "Akun " + (typeof Brand !== "undefined" ? Brand.nameSchool : "SIAKAD") + "\nNama: " + o.nama + "\nEmail: " + o.email + "\nPassword: " + o.password;
         copyText(text).then(
           function () { toast("Tersalin ke clipboard.", "success"); },
           function () { toast("Gagal menyalin. Salin manual dari kotak di atas.", "error"); }

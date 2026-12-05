@@ -7,6 +7,9 @@
 const PKLLayout = (function () {
   "use strict";
 
+  // Nama aplikasi diambil dari js/brand.js; nilai cadangan bila berkas itu belum dimuat
+  const BRAND = typeof Brand !== "undefined" ? Brand : { name: "SIAKAD", school: "SMKN 1 Glagah" };
+
   const MENU = [
     { type: "section", label: "Menu", roles: ["siswa"] },
     { type: "item", id: "ringkasan", label: "Ringkasan Akademik", icon: "fa-chart-simple", href: "siswa-ringkasan.html", roles: ["siswa"] },
@@ -162,6 +165,8 @@ const PKLLayout = (function () {
     nav.querySelectorAll("a.menu-item").forEach(function (a) {
       a.addEventListener("click", function (e) { e.stopImmediatePropagation(); });
     });
+    const roleLabel = document.querySelector(".sidebar-user .user-info span");
+    if (roleLabel) roleLabel.textContent = currentRole() === "admin" ? "Administrator" : "Guru";
     initSidebar();
   }
 
@@ -179,7 +184,7 @@ const PKLLayout = (function () {
         '<aside class="sidebar" id="sidebar">' +
           '<div class="sidebar-header">' +
             '<div class="sidebar-logo"><img src="assets/logo.png" alt="Logo SMKN 1 Glagah"></div>' +
-            '<div class="sidebar-brand"><strong>PKL Monitor</strong><span>SMKN 1 Glagah</span></div>' +
+            '<div class="sidebar-brand"><strong data-brand="name">' + esc(BRAND.name) + '</strong><span data-brand="school">' + esc(BRAND.school) + '</span></div>' +
           "</div>" +
           '<nav class="sidebar-menu" aria-label="Menu utama">' + menuHtml(opts.active, role, false) + "</nav>" +
           '<div class="sidebar-footer"><div class="sidebar-user">' +
@@ -200,7 +205,7 @@ const PKLLayout = (function () {
         "</main>" +
       "</div>";
 
-    document.title = opts.title + " - PKL Monitor";
+    document.title = opts.title + " - " + BRAND.name;
     document.getElementById("btnLogout").addEventListener("click", logout);
 
     initSidebar();

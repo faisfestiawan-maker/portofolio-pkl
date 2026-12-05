@@ -1055,3 +1055,14 @@
     }
 
 }
+
+/* Perbaikan layar sempit: kotak centang "Ingat NIS" bersifat tak terlihat, tetapi mewarisi lebar 100%
+   sehingga melewati tepi layar HP dan membuat halaman bisa digeser ke samping. */
+.checkbox-label {
+    position: relative;
+}
+
+.checkbox-label input {
+    width: 1px;
+    height: 1px;
+}
