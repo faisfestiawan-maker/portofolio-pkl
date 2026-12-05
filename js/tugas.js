@@ -9,7 +9,7 @@
   const session = Auth.requireLogin();
   if (!session) return;
 
-  const { esc, toast, call, openModal, fieldHtml, readForm, askDelete, copyText, todayIso, addDaysIso, formatDateId, SCHOOL_NAME, slug } = UI;
+  const { esc, toast, call, openModal, fieldHtml, readForm, askDelete, copyText, todayIso, addDaysIso, formatDateId, SCHOOL_NAME, slug, swr, cacheSet, ensurePdfLibs, idle } = UI;
 
   const root = PKLLayout.mount({
     active: "tugas",
@@ -43,26 +43,48 @@
   /* ---------- data ---------- */
   function kelasLabel(p) { return p.kelas + (p.jurusan ? " - " + p.jurusan : ""); }
 
-  async function loadPenugasan() {
-    const r = await call("guruGetPenugasan");
-    state.penugasan = r.data.penugasan;
+  function applyKelasData(k) {
+    state.tugasPenugasan = k.penugasan;
+    state.tugas = k.tugas;
+    state.jumlahSiswa = k.jumlahSiswa;
+    if (k.siswa) state.roster = k.siswa;
+    drawTugas();
+  }
+
+  /** Menampilkan hasil guruGetTugasPage (dari cache maupun dari server). */
+  function applyKelasPage(d) {
+    const sel = $("selKelas");
+    state.penugasan = d.penugasan;
     const seen = {};
     state.kelas = [];
-    state.penugasan.forEach(function (p) {
+    d.penugasan.forEach(function (p) {
       if (!seen[p.idKelas]) { seen[p.idKelas] = true; state.kelas.push(p); }
     });
-    state.kelas.sort(function (a, b) { return a.kelas.localeCompare(b.kelas, "id", { numeric: true }); });
-    const sel = $("selKelas");
     if (!state.kelas.length) {
       sel.disabled = true;
       sel.innerHTML = "";
       $("noKelas").classList.remove("hidden");
       return;
     }
-    sel.innerHTML = state.kelas.map(function (p) { return '<option value="' + esc(p.idKelas) + '">' + esc(kelasLabel(p)) + "</option>"; }).join("");
-    const last = sessionStorage.getItem("last_kelas_tugas");
-    if (last && state.kelas.some(function (p) { return p.idKelas === last; })) sel.value = last;
-    await selectKelas(sel.value);
+    $("noKelas").classList.add("hidden");
+    sel.disabled = false;
+    const options = state.kelas.map(function (p) { return '<option value="' + esc(p.idKelas) + '">' + esc(kelasLabel(p)) + "</option>"; }).join("");
+    if (sel.innerHTML !== options) sel.innerHTML = options;
+    sel.value = d.idKelas;
+    state.current = d.idKelas;
+    sessionStorage.setItem("last_kelas_tugas", d.idKelas);
+    $("tugasCard").classList.remove("hidden");
+    cacheSet("tugaskelas:" + d.idKelas, d.kelas);
+    applyKelasData(d.kelas);
+  }
+
+  async function loadPenugasan() {
+    const last = sessionStorage.getItem("last_kelas_tugas") || "";
+    $("tugasBody").innerHTML = '<tr><td colspan="9" class="empty-row">Memuat data...</td></tr>';
+    await swr("tugas:page:" + last, async function () {
+      return (await call("guruGetTugasPage", { idKelas: last })).data;
+    }, applyKelasPage);
+    idle(function () { ensurePdfLibs().catch(function () {}); });
   }
 
   async function selectKelas(idKelas) {
@@ -70,17 +92,24 @@
     state.roster = null;
     sessionStorage.setItem("last_kelas_tugas", idKelas);
     $("tugasCard").classList.remove("hidden");
-    await reloadTugas();
+    $("tugasBody").innerHTML = '<tr><td colspan="9" class="empty-row">Memuat data...</td></tr>';
+    try {
+      await swr("tugaskelas:" + idKelas, async function () {
+        return (await call("guruGetTugas", { idKelas: idKelas })).data;
+      }, function (k) { if (state.current === idKelas) applyKelasData(k); });
+    } catch (e) {
+      $("tugasBody").innerHTML = '<tr><td colspan="9" class="empty-row">' + esc(e.message) + "</td></tr>";
+    }
   }
 
+  /** Muat ulang data kelas terpilih dari server (setelah tugas disimpan atau dihapus). */
   async function reloadTugas() {
     $("tugasBody").innerHTML = '<tr><td colspan="9" class="empty-row">Memuat data...</td></tr>';
     try {
       const r = await call("guruGetTugas", { idKelas: state.current });
-      state.tugasPenugasan = r.data.penugasan;
-      state.tugas = r.data.tugas;
-      state.jumlahSiswa = r.data.jumlahSiswa;
-      drawTugas();
+      cacheSet("tugaskelas:" + state.current, r.data);
+      cacheSet("tugas:page:" + state.current, { penugasan: state.penugasan, idKelas: state.current, kelas: r.data });
+      applyKelasData(r.data);
     } catch (e) {
       $("tugasBody").innerHTML = '<tr><td colspan="9" class="empty-row">' + esc(e.message) + "</td></tr>";
     }
@@ -365,7 +394,7 @@
         '<label class="check-row"><input type="checkbox" id="chkNol" checked> <span>Hitung tugas yang belum dikumpulkan sebagai nilai 0 pada rata-rata siswa</span></label>' +
         '<p class="field-hint">Jika tidak dicentang, rata-rata hanya dihitung dari tugas yang sudah ada nilainya. Laporan memuat seluruh tugas pada mata pelajaran ini.</p>',
       onConfirm: async function (el) {
-        if (!window.jspdf || !window.jspdf.jsPDF) throw new Error("Pustaka PDF belum termuat. Periksa koneksi internet lalu muat ulang halaman.");
+        await ensurePdfLibs();
         const idPenugasan = el.querySelector("#f_idPenugasan").value;
         const nolkan = el.querySelector("#chkNol").checked;
         const r = await call("guruGetLaporanNilai", { idPenugasan: idPenugasan });

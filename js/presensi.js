@@ -10,7 +10,7 @@
   const session = Auth.requireLogin();
   if (!session) return;
 
-  const { esc, toast, call, askDelete, todayIso, addDaysIso, formatDateId, isoDate, SCHOOL_NAME, slug } = UI;
+  const { esc, toast, call, askDelete, todayIso, addDaysIso, formatDateId, isoDate, SCHOOL_NAME, slug, swr, cacheSet, ensurePdfLibs, idle } = UI;
 
   const STATUS = [
     { v: "H", label: "Hadir" },
@@ -139,36 +139,52 @@
   /* ---------- data ---------- */
   function label(p) { return p.kelas + (p.jurusan ? " - " + p.jurusan : "") + " | " + p.mapel + " (" + p.tahun + " " + p.semester + ")"; }
 
-  async function loadPenugasan() {
-    const r = await call("guruGetPenugasan");
-    state.penugasan = r.data.penugasan;
+  function pageKey(id) { return "presensi:" + id + ":" + $("fltDari").value + ":" + $("fltSampai").value; }
+
+  async function fetchPage(id) {
+    const r = await call("guruGetPresensiPage", { idPenugasan: id, dari: $("fltDari").value, sampai: $("fltSampai").value });
+    return r.data;
+  }
+
+  /** Menampilkan hasil guruGetPresensiPage (dari cache maupun dari server). */
+  function applyPage(d) {
     const sel = $("selPenugasan");
-    if (!state.penugasan.length) {
+    state.penugasan = d.penugasan;
+    if (!d.penugasan.length) {
       sel.innerHTML = "";
       sel.disabled = true;
       $("noPenugasan").classList.remove("hidden");
       return;
     }
-    state.penugasan.sort(function (a, b) { return a.kelas.localeCompare(b.kelas, "id", { numeric: true }) || a.mapel.localeCompare(b.mapel, "id"); });
-    sel.innerHTML = state.penugasan.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(label(p)) + "</option>"; }).join("");
-    const last = sessionStorage.getItem("last_penugasan");
-    if (last && state.penugasan.some(function (p) { return p.id === last; })) sel.value = last;
-    await selectPenugasan(sel.value);
+    $("noPenugasan").classList.add("hidden");
+    sel.disabled = false;
+    const options = d.penugasan.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(label(p)) + "</option>"; }).join("");
+    if (sel.innerHTML !== options) sel.innerHTML = options;
+    sel.value = d.selected;
+
+    const changed = !state.current || state.current.id !== d.selected;
+    state.current = d.penugasan.filter(function (p) { return p.id === d.selected; })[0];
+    sessionStorage.setItem("last_penugasan", d.selected);
+    $("workArea").classList.remove("hidden");
+    state.siswa = d.rekap.siswa.map(function (x) { return { nis: x.nis, nama: x.nama }; });
+    state.rekap = d.rekap;
+    if (changed) resetForm(false); else drawPresence();   // pembaruan di latar belakang tidak menghapus isian guru
+    drawRekap();
   }
 
-  async function selectPenugasan(id) {
-    state.current = state.penugasan.filter(function (p) { return p.id === id; })[0];
-    if (!state.current) return;
-    sessionStorage.setItem("last_penugasan", id);
-    $("workArea").classList.remove("hidden");
-    const r = await call("guruGetSiswaKelas", { idPenugasan: id });
-    state.siswa = r.data.siswa;
-    resetForm(false);
+  async function openPage(id) {
+    await swr(pageKey(id), function () { return fetchPage(id); }, applyPage);
+  }
+
+  async function loadPenugasan() {
     const range = monthRange();
     $("fltDari").value = range.dari;
     $("fltSampai").value = range.sampai;
-    await loadRekap();
+    await openPage(sessionStorage.getItem("last_penugasan") || "");
+    idle(function () { ensurePdfLibs().catch(function () {}); });
   }
+
+  function selectPenugasan(id) { return openPage(id); }
 
   function periodLabel() {
     const d = $("fltDari").value, s = $("fltSampai").value;
@@ -182,6 +198,7 @@
       const r = await call("guruGetJurnal", { idPenugasan: state.current.id, dari: $("fltDari").value, sampai: $("fltSampai").value });
       state.rekap = r.data;
       drawRekap();
+      cacheSet(pageKey(state.current.id), { penugasan: state.penugasan, selected: state.current.id, rekap: state.rekap });
     } catch (e) {
       $("rekapBody").innerHTML = '<tr><td colspan="9" class="empty-row">' + esc(e.message) + "</td></tr>";
     }
@@ -403,13 +420,10 @@
     return doc;
   }
 
-  function downloadPdf() {
+  async function downloadPdf() {
     if (!state.rekap) return;
-    if (!window.jspdf || !window.jspdf.jsPDF) {
-      toast("Pustaka PDF belum termuat. Periksa koneksi internet lalu muat ulang halaman.", "error");
-      return;
-    }
     try {
+      await ensurePdfLibs();
       const periode = periodLabel();
       const doc = buildPdf(window.jspdf.jsPDF, {
         guru: session.nama || "",

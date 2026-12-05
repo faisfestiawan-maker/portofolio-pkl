@@ -222,6 +222,121 @@ const UI = (function () {
       : { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   }
 
+  /* ---------- pemuatan pustaka berat sesuai kebutuhan ---------- */
+  const PDF_LIBS = [
+    "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",
+    "https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"
+  ];
+  const XLSX_LIB = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+  const scriptPromises = {};
+  let pdfPromise = null;
+
+  function loadScript(src) {
+    if (!scriptPromises[src]) {
+      scriptPromises[src] = new Promise(function (resolve, reject) {
+        const el = document.createElement("script");
+        el.src = src;
+        el.async = true;
+        el.onload = function () { resolve(); };
+        el.onerror = function () { delete scriptPromises[src]; el.remove(); reject(new Error("Gagal memuat " + src)); };
+        document.head.appendChild(el);
+      });
+    }
+    return scriptPromises[src];
+  }
+
+  function pdfReady() {
+    try {
+      const J = window.jspdf && window.jspdf.jsPDF;
+      return !!J && typeof new J().autoTable === "function";
+    } catch (e) { return false; }
+  }
+
+  /** Memuat jsPDF + AutoTable hanya saat dibutuhkan (dan hanya sekali). */
+  function ensurePdfLibs() {
+    if (pdfReady()) return Promise.resolve();
+    if (!pdfPromise) {
+      pdfPromise = loadScript(PDF_LIBS[0]).then(function () { return loadScript(PDF_LIBS[1]); }).then(function () {
+        if (!pdfReady()) throw new Error("tidak lengkap");
+      }).catch(function () {
+        pdfPromise = null;
+        throw new Error("Pustaka PDF gagal dimuat. Periksa koneksi internet lalu coba lagi.");
+      });
+    }
+    return pdfPromise;
+  }
+
+  function ensureXlsx() {
+    if (typeof XLSX !== "undefined") return Promise.resolve();
+    return loadScript(XLSX_LIB).then(function () {
+      if (typeof XLSX === "undefined") throw new Error("tidak lengkap");
+    }).catch(function () {
+      throw new Error("Pustaka Excel gagal dimuat. Periksa koneksi internet lalu coba lagi.");
+    });
+  }
+
+  /** Menjalankan fungsi saat browser sedang senggang (untuk mengunduh pustaka di latar belakang). */
+  function idle(fn) {
+    (window.requestIdleCallback || function (f) { return setTimeout(f, 1500); })(fn);
+  }
+
+  /* ---------- cache tampilan (stale-while-revalidate) ---------- */
+  const CACHE_TTL = 15 * 60 * 1000;
+
+  function cacheScope() {
+    try {
+      const g = JSON.parse(sessionStorage.getItem("guru_session") || "null");
+      const s = JSON.parse(sessionStorage.getItem("pkl_student") || "null");
+      return String((g && g.sessionToken) || (s && s.sessionToken) || "").slice(-8);
+    } catch (e) { return ""; }
+  }
+
+  function cacheName(key) { return "pklc:" + cacheScope() + ":" + key; }
+
+  function cacheGet(key, ttl) {
+    try {
+      const raw = sessionStorage.getItem(cacheName(key));
+      if (!raw) return null;
+      const o = JSON.parse(raw);
+      return Date.now() - o.t < (ttl || CACHE_TTL) ? o.d : null;
+    } catch (e) { return null; }
+  }
+
+  function cacheSet(key, data) {
+    try { sessionStorage.setItem(cacheName(key), JSON.stringify({ t: Date.now(), d: data })); }
+    catch (e) { /* penyimpanan penuh: abaikan */ }
+  }
+
+  function cacheClear() {
+    try {
+      Object.keys(sessionStorage).filter(function (k) { return k.indexOf("pklc:") === 0; })
+        .forEach(function (k) { sessionStorage.removeItem(k); });
+    } catch (e) { /* abaikan */ }
+  }
+
+  /**
+   * Tampilkan data tersimpan dulu (bila ada) agar halaman terasa instan, lalu muat data terbaru
+   * di latar belakang dan perbarui tampilan hanya bila isinya berubah.
+   * render(data, dariCache) dipanggil sekali atau dua kali.
+   */
+  function swr(key, fetcher, render, opts) {
+    opts = opts || {};
+    const cached = opts.skipCache ? null : cacheGet(key, opts.ttl);
+    let shown = null;
+    if (cached !== null) {
+      shown = JSON.stringify(cached);
+      try { render(cached, true); } catch (e) { console.error(e); }
+    }
+    return fetcher().then(function (fresh) {
+      cacheSet(key, fresh);
+      if (shown === null || JSON.stringify(fresh) !== shown) render(fresh, false);
+      return fresh;
+    }).catch(function (e) {
+      if (shown !== null) { toast("Gagal memperbarui data: " + e.message, "error"); return cached; }
+      throw e;
+    });
+  }
+
   // Nama sekolah yang tercetak di semua laporan PDF
   const SCHOOL_NAME = "SMKN 1 Glagah";
 
@@ -229,6 +344,8 @@ const UI = (function () {
 
   return {
     SCHOOL_NAME: SCHOOL_NAME, slug: slug,
+    loadScript: loadScript, ensurePdfLibs: ensurePdfLibs, ensureXlsx: ensureXlsx, idle: idle,
+    swr: swr, cacheGet: cacheGet, cacheSet: cacheSet, cacheClear: cacheClear,
     todayIso: todayIso, addDaysIso: addDaysIso, formatDateId: formatDateId, isoDate: isoDate,
     esc: esc, norm: norm, unique: unique, toast: toast, call: call, copyText: copyText,
     openModal: openModal, fieldHtml: fieldHtml, readForm: readForm, datalistHtml: datalistHtml,

@@ -394,7 +394,7 @@ async function apiPost(
 
     try {
 
-        // Kirim request ke Google Apps Script
+        const __t0 = performance.now();
         const response = await fetch(API_URL, {
             method: "POST",
             headers: {
@@ -429,6 +429,7 @@ async function apiPost(
             );
         }
 
+        PKLPerf.record(currentAction, performance.now() - __t0, result);
         // Kembalikan hasil ke login.js atau pemanggil lainnya
         return result;
 
@@ -619,3 +620,33 @@ async function checkApiConnection() {
     }
 
 }
+
+/* =========================================================
+   PKLPerf - ukur waktu tiap panggilan API
+   Buka halaman dengan ?debug=1 (atau jalankan localStorage.setItem("pklDebug","1"))
+   lalu lihat Console. PKLPerf.report() menampilkan tabel seluruh panggilan.
+   total = waktu sampai respons diterima, server = waktu eksekusi Apps Script,
+   jaringan = selisihnya (perjalanan, pengalihan Google, dan start dingin).
+========================================================= */
+const PKLPerf = (function () {
+    const log = [];
+    let debug = /[?&]debug=1/.test(location.search);
+    try { debug = debug || localStorage.getItem("pklDebug") === "1"; } catch (e) { /* abaikan */ }
+    return {
+        log: log,
+        record: function (action, ms, result) {
+            const row = {
+                action: action,
+                total: Math.round(ms),
+                server: result && typeof result._ms === "number" ? result._ms : null
+            };
+            row.jaringan = row.server === null ? null : Math.max(0, row.total - row.server);
+            log.push(row);
+            if (log.length > 100) log.shift();
+            if (debug) {
+                console.log("[API] " + action + " " + row.total + " ms (server " + row.server + " ms, jaringan " + row.jaringan + " ms)");
+            }
+        },
+        report: function () { console.table(log); return log; }
+    };
+})();

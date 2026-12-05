@@ -23,7 +23,7 @@
 
   const root = PKLLayout.mount({ active: page, title: meta.title, subtitle: meta.subtitle });
 
-  const { esc, norm, unique, toast, call, copyText, openModal, fieldHtml, readForm, datalistHtml, formModal, confirmModal, askDelete } = UI;
+  const { esc, norm, unique, toast, call, copyText, openModal, fieldHtml, readForm, datalistHtml, formModal, confirmModal, askDelete, swr, cacheSet, ensureXlsx, idle } = UI;
 
   /* =========================================================
      UTILITAS
@@ -206,19 +206,35 @@
       refreshBulk();
     }
 
+    function apply(data) {
+      rows = data;
+      if (bulk) {
+        const valid = {};
+        rows.forEach(function (r) { valid[String(bulk.id(r))] = true; });
+        selection.prune(valid);
+      }
+      draw();
+    }
+
+    function showError(e) {
+      body.innerHTML = '<tr><td colspan="' + span + '" class="empty-row">' + esc(e.message) + "</td></tr>";
+    }
+
+    /** Muat data terbaru (dipakai setelah ada perubahan). */
     async function reload() {
       body.innerHTML = '<tr><td colspan="' + span + '" class="empty-row">Memuat data...</td></tr>';
       try {
-        rows = await cfg.load();
-        if (bulk) {
-          const valid = {};
-          rows.forEach(function (r) { valid[String(bulk.id(r))] = true; });
-          selection.prune(valid);
-        }
-        draw();
-      } catch (e) {
-        body.innerHTML = '<tr><td colspan="' + span + '" class="empty-row">' + esc(e.message) + "</td></tr>";
-      }
+        const data = await cfg.load();
+        if (cfg.cacheKey) cacheSet(cfg.cacheKey, data);
+        apply(data);
+      } catch (e) { showError(e); }
+    }
+
+    /** Pembukaan halaman: tampilkan data tersimpan dulu bila ada, lalu perbarui. */
+    function firstLoad() {
+      body.innerHTML = '<tr><td colspan="' + span + '" class="empty-row">Memuat data...</td></tr>';
+      if (!cfg.cacheKey) return reload();
+      return swr(cfg.cacheKey, cfg.load, function (data) { apply(data); }).catch(showError);
     }
 
     search.addEventListener("input", draw);
@@ -248,7 +264,7 @@
       });
     }
 
-    reload();
+    firstLoad();
     return { reload: reload };
   }
 
@@ -285,6 +301,7 @@
         { label: "Status", render: function (r) { return badge(r.status); } }
       ],
       searchText: function (r) { return r.nama + " " + r.jurusan; },
+      cacheKey: "list:kelas",
       load: async function () { master = await loadMaster(); return master.kelas; },
       onAdd: function (reload) { openForm(null, reload); },
       onAction: function (act, row, reload) { if (act === "edit") openForm(row, reload); }
@@ -325,6 +342,7 @@
       ],
       searchText: function (r) { return r.nama + " " + r.jurusan; },
       bulk: { type: "mapel", what: "mata pelajaran", id: function (r) { return r.id; }, name: function (r) { return r.nama; } },
+      cacheKey: "list:mapel",
       load: async function () { master = await loadMaster(); return master.mapel; },
       onAdd: function (reload) { openForm(null, reload); },
       extraActions: function () { return [DELETE_ACTION]; },
@@ -381,6 +399,7 @@
         const own = norm(r.email) === norm(session.email);
         return [{ act: "reset", icon: "fa-key", title: "Reset password" }].concat(own ? [] : [DELETE_ACTION]);
       },
+      cacheKey: "list:guru",
       load: async function () { master = await loadMaster(); return master.guru; },
       onAdd: function (reload) { openForm(null, reload); },
       onAction: function (act, row, reload) {
@@ -467,6 +486,7 @@
       ],
       searchText: function (r) { return [r.guruNama, r.mapelNama, r.kelasNama, r.tahunPelajaran, r.semester].join(" "); },
       bulk: { type: "penugasan", what: "penugasan", id: function (r) { return r.id; }, name: function (r) { return r.guruNama + " - " + r.mapelNama + " (" + r.kelasNama + ")"; } },
+      cacheKey: "list:penugasan",
       load: async function () {
         master = await loadMaster();
         const byId = function (list) { const m = {}; list.forEach(function (x) { m[String(x.id)] = x; }); return m; };
@@ -574,21 +594,33 @@
       all.indeterminate = inView > 0 && inView < view.length;
     }
 
-    async function loadAll() {
+    function applySiswa(d) {
+      kelasList = d.kelas;
+      siswa = d.siswa.slice().sort(function (a, b) {
+        return a.kelas.localeCompare(b.kelas, "id", { numeric: true }) || a.nama.localeCompare(b.nama, "id");
+      });
+      const current = $("filterKelas").value;
+      $("filterKelas").innerHTML = '<option value="">Semua kelas</option>' +
+        unique(siswa.map(function (x) { return x.kelas; })).sort(function (a, b) { return a.localeCompare(b, "id", { numeric: true }); })
+          .map(function (k) { return '<option value="' + esc(k) + '"' + (k === current ? " selected" : "") + ">" + esc(k) + "</option>"; }).join("");
+      const valid = {};
+      siswa.forEach(function (x) { valid[x.nis] = true; });
+      selection.prune(valid);
+      drawList();
+    }
+
+    async function fetchSiswa() { return (await call("adminGetSiswa")).data; }
+
+    /** fresh = true setelah ada perubahan (selalu ambil data terbaru); false saat halaman dibuka. */
+    async function loadAll(fresh) {
       try {
-        kelasList = (await loadMaster()).kelas;
-        const s = await call("adminGetSiswa");
-        siswa = s.data.siswa.sort(function (a, b) {
-          return a.kelas.localeCompare(b.kelas, "id", { numeric: true }) || a.nama.localeCompare(b.nama, "id");
-        });
-        const current = $("filterKelas").value;
-        $("filterKelas").innerHTML = '<option value="">Semua kelas</option>' +
-          unique(siswa.map(function (x) { return x.kelas; })).sort(function (a, b) { return a.localeCompare(b, "id", { numeric: true }); })
-            .map(function (k) { return '<option value="' + esc(k) + '"' + (k === current ? " selected" : "") + ">" + esc(k) + "</option>"; }).join("");
-        const valid = {};
-        siswa.forEach(function (x) { valid[x.nis] = true; });
-        selection.prune(valid);
-        drawList();
+        if (fresh) {
+          const d = await fetchSiswa();
+          cacheSet("siswa:all", d);
+          applySiswa(d);
+        } else {
+          await swr("siswa:all", fetchSiswa, applySiswa);
+        }
       } catch (e) {
         $("siswaBody").innerHTML = '<tr><td colspan="7" class="empty-row">' + esc(e.message) + "</td></tr>";
         $("siswaCount").textContent = "Gagal memuat data";
@@ -612,7 +644,7 @@
         submit: async function (v) {
           const r = await call("adminSaveSiswa", { mode: row ? "edit" : "add", nis: v.nis, nama: v.nama, idKelas: v.idKelas });
           toast(r.message, "success");
-          loadAll();
+          loadAll(true);
         }
       });
     }
@@ -634,7 +666,7 @@
     });
     $("btnBulkClear").addEventListener("click", function () { selection.clear(); drawList(); });
     $("btnBulkDelete").addEventListener("click", function () {
-      bulkDelete({ type: "siswa", what: "siswa", items: selection.items(), done: function () { selection.clear(); loadAll(); } });
+      bulkDelete({ type: "siswa", what: "siswa", items: selection.items(), done: function () { selection.clear(); loadAll(true); } });
     });
     $("siswaBody").addEventListener("click", function (e) {
       const b = e.target.closest("[data-act]");
@@ -653,16 +685,13 @@
       drawList();
     });
 
-    function needXlsx() {
-      if (typeof XLSX === "undefined") {
-        toast("Pustaka Excel belum termuat. Periksa koneksi internet lalu muat ulang halaman.", "error");
-        return true;
-      }
-      return false;
+    async function xlsxReady() {
+      try { await ensureXlsx(); return true; }
+      catch (e) { toast(e.message, "error"); return false; }
     }
 
-    $("btnExport").addEventListener("click", function () {
-      if (needXlsx()) return;
+    $("btnExport").addEventListener("click", async function () {
+      if (!(await xlsxReady())) return;
       if (!view.length) { toast("Tidak ada data untuk diunduh.", "error"); return; }
       const aoa = [["NIS", "Nama", "Kelas", "Jurusan"]].concat(view.map(function (s) { return [s.nis, s.nama, s.kelas, s.jurusan]; }));
       const ws = XLSX.utils.aoa_to_sheet(aoa);
@@ -674,7 +703,7 @@
 
     /* ---------- template ---------- */
     $("btnTemplate").addEventListener("click", async function () {
-      if (needXlsx()) return;
+      if (!(await xlsxReady())) return;
       let kelas = kelasList;
       if (!kelas.length) {
         try { kelas = (await loadMaster()).kelas; } catch (e) { toast(e.message, "error"); return; }
@@ -731,7 +760,7 @@
     async function handleFile(file) {
       resetImport();
       if (!file) return;
-      if (needXlsx()) return;
+      if (!(await xlsxReady())) return;
       $("fileTitle").textContent = file.name;
       $("fileHint").textContent = "Membaca file...";
       try {
@@ -802,7 +831,7 @@
           : "");
       if (inserted || updated) {
         toast("Import selesai: " + inserted + " baru, " + updated + " diperbarui.", "success");
-        loadAll();
+        loadAll(true);
       }
       btn.disabled = false;
     }
@@ -813,7 +842,8 @@
     ["dragleave", "drop"].forEach(function (ev) { dz.addEventListener(ev, function (e) { e.preventDefault(); dz.classList.remove("dragover"); }); });
     dz.addEventListener("drop", function (e) { handleFile(e.dataTransfer.files[0]); });
 
-    loadAll();
+    loadAll(false);
+    idle(function () { ensureXlsx().catch(function () {}); });
   }
 
   /* =========================================================

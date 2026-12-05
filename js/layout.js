@@ -56,6 +56,10 @@ const PKLLayout = (function () {
       // beri tahu server agar token dicabut; tidak menunggu hasilnya
       try { apiPost("siswaLogout", {}).catch(function () {}); } catch (e) { /* abaikan */ }
     }
+    try {
+      Object.keys(sessionStorage).filter(function (k) { return k.indexOf("pklc:") === 0; })
+        .forEach(function (k) { sessionStorage.removeItem(k); });
+    } catch (e) { /* abaikan */ }
     sessionStorage.removeItem("pkl_student");
     if (typeof clearGuruSession === "function") clearGuruSession();
     window.location.href = "index.html";
