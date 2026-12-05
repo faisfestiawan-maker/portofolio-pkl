@@ -337,6 +337,88 @@ const UI = (function () {
     });
   }
 
+  /**
+   * Dialog reset jurnal/tugas untuk pergantian semester.
+   * o = { type: "jurnal" | "tugas", currentIds: [penugasan yang dicentang awal], onDone: fungsi }
+   * Aman: hanya kelas milik guru, wajib mengetik RESET, dan jumlah data ditampilkan sebelum dihapus.
+   */
+  function resetDialog(o) {
+    const isJurnal = o.type === "jurnal";
+    const noun = isJurnal ? "jurnal" : "tugas";
+    const child = isJurnal ? "data kehadiran siswa" : "nilai tugas siswa";
+    let items = [];
+
+    const m = openModal({
+      title: "Reset " + noun,
+      width: 560,
+      confirmText: "Reset sekarang",
+      body: '<div id="rsBody"><p class="muted">Memuat data...</p></div>',
+      onConfirm: async function (el) {
+        const ids = checkedIds(el);
+        const r = await call("guruResetData", { type: o.type, ids: ids, konfirmasi: el.querySelector("#rsConfirm").value.trim() });
+        toast(r.message, "success");
+        cacheClear();
+        if (o.onDone) await o.onDone(r.data);
+      }
+    });
+    const confirmBtn = m.el.querySelector("[data-confirm]");
+    confirmBtn.classList.remove("btn-primary");
+    confirmBtn.classList.add("btn-danger");
+    confirmBtn.disabled = true;
+
+    function checkedIds(el) {
+      return [].slice.call(el.querySelectorAll(".rs-item:checked")).map(function (c) { return c.value; });
+    }
+
+    function refresh() {
+      const el = m.el;
+      const ids = checkedIds(el);
+      let total = 0;
+      items.forEach(function (p) { if (ids.indexOf(p.id) !== -1) total += p[o.type]; });
+      el.querySelector("#rsSummary").textContent = ids.length
+        ? total + " " + noun + " dari " + ids.length + " kelas akan dihapus permanen."
+        : "Centang minimal satu kelas.";
+      const typed = el.querySelector("#rsConfirm").value.trim() === "RESET";
+      confirmBtn.disabled = !(ids.length && typed);
+      const withData = items.filter(function (p) { return p[o.type] > 0; }).length;
+      el.querySelector("#rsAll").checked = withData > 0 && ids.length === withData;
+    }
+
+    call("guruGetResetPreview").then(function (r) {
+      items = r.data.penugasan;
+      const body = m.el.querySelector("#rsBody");
+      const withData = items.filter(function (p) { return p[o.type] > 0; });
+      if (!withData.length) {
+        body.innerHTML = '<p class="muted" style="margin:0">Belum ada ' + noun + ' yang bisa direset pada kelas Anda.</p>';
+        return;
+      }
+      const preset = o.currentIds || [];
+      body.innerHTML =
+        '<div class="reset-warning"><strong>Tindakan ini tidak dapat dibatalkan.</strong> Semua ' + noun + " beserta " + child +
+        " pada kelas yang dicentang akan dihapus permanen. Gunakan saat pergantian semester, dan unduh PDF rekap lebih dulu bila masih diperlukan.</div>" +
+        '<div class="reset-list">' + items.map(function (p) {
+          const n = p[o.type];
+          return '<label class="check-row reset-row' + (n ? "" : " off") + '"><input type="checkbox" class="rs-item" value="' + esc(p.id) + '"' +
+            (n ? "" : " disabled") + (n && preset.indexOf(p.id) !== -1 ? " checked" : "") + "><span><strong>" + esc(p.kelas) + " - " + esc(p.mapel) + "</strong>" +
+            "<small>" + esc(p.tahun + " " + p.semester) + " | " + (n ? n + " " + noun : "belum ada " + noun) + "</small></span></label>";
+        }).join("") + "</div>" +
+        '<label class="check-row" style="margin:12px 0"><input type="checkbox" id="rsAll"> <span>Pilih semua kelas yang berisi ' + noun + "</span></label>" +
+        '<p class="reset-summary" id="rsSummary"></p>' +
+        '<div class="form-group" style="margin:0"><label for="rsConfirm">Ketik <strong>RESET</strong> untuk melanjutkan</label>' +
+        '<input id="rsConfirm" type="text" autocomplete="off" autocapitalize="characters" placeholder="RESET"></div>';
+      m.el.addEventListener("input", function (e) { if (e.target.id === "rsConfirm") refresh(); });
+      m.el.addEventListener("change", function (e) {
+        if (e.target.id === "rsAll") {
+          m.el.querySelectorAll(".rs-item:not(:disabled)").forEach(function (c) { c.checked = e.target.checked; });
+        }
+        if (e.target.id === "rsAll" || e.target.classList.contains("rs-item")) refresh();
+      });
+      refresh();
+    }).catch(function (e) {
+      m.el.querySelector("#rsBody").innerHTML = '<p class="form-error" style="margin:0">' + esc(e.message) + "</p>";
+    });
+  }
+
   // Nama sekolah yang tercetak di semua laporan PDF
   const SCHOOL_NAME = "SMKN 1 Glagah";
 
@@ -344,7 +426,7 @@ const UI = (function () {
 
   return {
     SCHOOL_NAME: SCHOOL_NAME, slug: slug,
-    loadScript: loadScript, ensurePdfLibs: ensurePdfLibs, ensureXlsx: ensureXlsx, idle: idle,
+    resetDialog: resetDialog, loadScript: loadScript, ensurePdfLibs: ensurePdfLibs, ensureXlsx: ensureXlsx, idle: idle,
     swr: swr, cacheGet: cacheGet, cacheSet: cacheSet, cacheClear: cacheClear,
     todayIso: todayIso, addDaysIso: addDaysIso, formatDateId: formatDateId, isoDate: isoDate,
     esc: esc, norm: norm, unique: unique, toast: toast, call: call, copyText: copyText,

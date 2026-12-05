@@ -10,7 +10,7 @@
   const session = Auth.requireLogin();
   if (!session) return;
 
-  const { esc, toast, call, askDelete, todayIso, addDaysIso, formatDateId, isoDate, SCHOOL_NAME, slug, swr, cacheSet, ensurePdfLibs, idle } = UI;
+  const { esc, toast, call, askDelete, todayIso, addDaysIso, formatDateId, isoDate, SCHOOL_NAME, slug, swr, cacheSet, ensurePdfLibs, idle, resetDialog } = UI;
 
   const STATUS = [
     { v: "H", label: "Hadir" },
@@ -60,7 +60,8 @@
           "</div></div>" +
         '<div class="dashboard-card admin-page">' +
           '<div class="dashboard-card-header"><div class="card-heading"><h2>Rekap jurnal</h2><p id="rekapSub">Memuat...</p></div>' +
-          '<button type="button" class="btn btn-secondary" id="btnPdf"><i class="fa-solid fa-file-pdf"></i> Unduh PDF</button></div>' +
+          '<div class="header-actions"><button type="button" class="btn btn-secondary" id="btnPdf"><i class="fa-solid fa-file-pdf"></i> Unduh PDF</button>' +
+          '<button type="button" class="btn btn-danger-outline" id="btnReset"><i class="fa-solid fa-rotate-left"></i> Reset jurnal</button></div></div>' +
           '<div class="dashboard-card-body">' +
             '<div class="toolbar">' +
               '<label class="inline-field">Dari <input type="date" id="fltDari"></label>' +
@@ -457,6 +458,13 @@
   $("btnFilter").addEventListener("click", loadRekap);
   $("btnAllDates").addEventListener("click", function () { $("fltDari").value = ""; $("fltSampai").value = ""; loadRekap(); });
   $("btnPdf").addEventListener("click", downloadPdf);
+  $("btnReset").addEventListener("click", function () {
+    resetDialog({
+      type: "jurnal",
+      currentIds: state.current ? [state.current.id] : [],
+      onDone: async function () { resetForm(true); await loadRekap(); }
+    });
+  });
   $("rekapBody").addEventListener("click", function (e) {
     const b = e.target.closest("[data-act]");
     if (!b) return;

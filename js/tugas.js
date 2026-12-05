@@ -9,7 +9,7 @@
   const session = Auth.requireLogin();
   if (!session) return;
 
-  const { esc, toast, call, openModal, fieldHtml, readForm, askDelete, copyText, todayIso, addDaysIso, formatDateId, SCHOOL_NAME, slug, swr, cacheSet, ensurePdfLibs, idle } = UI;
+  const { esc, toast, call, openModal, fieldHtml, readForm, askDelete, copyText, todayIso, addDaysIso, formatDateId, SCHOOL_NAME, slug, swr, cacheSet, ensurePdfLibs, idle, resetDialog } = UI;
 
   const root = PKLLayout.mount({
     active: "tugas",
@@ -32,6 +32,7 @@
       '<div class="dashboard-card admin-page hidden" id="tugasCard">' +
         '<div class="dashboard-card-header"><div class="card-heading"><h2>Daftar tugas</h2><p id="tugasSub"></p></div>' +
         '<div class="header-actions"><button type="button" class="btn btn-secondary" id="btnLaporan"><i class="fa-solid fa-file-pdf"></i> Unduh PDF nilai</button>' +
+        '<button type="button" class="btn btn-danger-outline" id="btnResetTugas"><i class="fa-solid fa-rotate-left"></i> Reset tugas</button>' +
         '<button type="button" class="btn btn-primary" id="btnAddTugas"><i class="fa-solid fa-plus"></i> Tambah tugas</button></div></div>' +
         '<div class="dashboard-card-body">' +
           '<div class="table-wrapper"><table class="data-table admin-table"><thead><tr>' +
@@ -414,6 +415,13 @@
   });
   $("btnAddTugas").addEventListener("click", function () { openTugasForm(null); });
   $("btnLaporan").addEventListener("click", openLaporanNilai);
+  $("btnResetTugas").addEventListener("click", function () {
+    resetDialog({
+      type: "tugas",
+      currentIds: state.tugasPenugasan.map(function (p) { return p.id; }),
+      onDone: function () { return reloadTugas(); }
+    });
+  });
   $("tugasBody").addEventListener("click", function (e) {
     const b = e.target.closest("[data-act]");
     if (!b) return;
