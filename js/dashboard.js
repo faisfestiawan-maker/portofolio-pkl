@@ -212,10 +212,6 @@ document.addEventListener("DOMContentLoaded", async function () {
     const userRole = detectRole(session);
     const isAdmin = userRole === "admin";
 
-    console.log("SESSION LOGIN:", session);
-    console.log("ROLE TERDETEKSI:", userRole);
-    console.log("IS ADMIN:", isAdmin);
-
     if (profileInfo) {
         const nama = session.nama || "Guru";
         const email = session.email || "-";
@@ -831,11 +827,7 @@ document.addEventListener("DOMContentLoaded", async function () {
 
     async function loadAllSiswaForAdmin() {
         try {
-            console.log("ADMIN: mengambil seluruh data siswa...");
-
             const result = await getAllSiswa();
-
-            console.log("ADMIN: response getAllSiswa:", result);
 
             if (!result) {
                 throw new Error("Response getAllSiswa kosong.");
@@ -849,11 +841,6 @@ document.addEventListener("DOMContentLoaded", async function () {
 
             const siswa = normalizeStudentList(
                 result.data || []
-            );
-
-            console.log(
-                "ADMIN: jumlah siswa dari getAllSiswa:",
-                siswa.length
             );
 
             return siswa;
@@ -887,18 +874,9 @@ document.addEventListener("DOMContentLoaded", async function () {
         if (isAdmin) {
             allSiswa = fetchedAllSiswa;
 
-            console.log(
-                "ADMIN: data seluruh siswa:",
-                allSiswa
-            );
-
         } else {
             allSiswa = rawSiswa;
 
-            console.log(
-                "GURU: data siswa bimbingan:",
-                allSiswa
-            );
         }
 
             submittedNis = new Set(
@@ -916,15 +894,6 @@ document.addEventListener("DOMContentLoaded", async function () {
                     .filter(Boolean)
             );
 
-            console.log(
-                "NIS yang terdeteksi sudah submit:",
-                Array.from(submittedNis)
-            );
-
-            console.log(
-                "Jumlah NIS sudah submit:",
-                submittedNis.size
-            );
 
         /* =========================================================
         FILTER SISWA BIMBINGAN
@@ -1074,35 +1043,6 @@ document.addEventListener("DOMContentLoaded", async function () {
         }))
         );
 
-
-        /*
-        * Debugging untuk memeriksa hasil filter
-        */
-
-        console.log(
-            "Nama guru login:",
-            session.nama
-        );
-
-        console.log(
-            "Email guru login:",
-            session.email
-        );
-
-        console.log(
-            "Data seluruh siswa:",
-            allSiswa
-        );
-
-        console.log(
-            "Data siswa bimbingan:",
-            bimbinganSiswa
-        );
-
-        console.log(
-            "Jumlah siswa bimbingan:",
-            bimbinganSiswa.length
-        );
 
         /* =========================================================
         HITUNG STATISTIK DASHBOARD
